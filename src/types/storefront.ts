@@ -140,10 +140,30 @@ export interface AdminDeviceItem {
   machine_fingerprint: string;
   os_name: string;
   hostname?: string;
+  device_model?: string;
+  app_version?: string;
+  platform?: ProductPlatform;
+  product_id?: number | null;
+  product_code?: string;
+  product_name?: string;
   is_blacklisted?: boolean;
   created_at?: string;
   first_seen_at?: string;
   last_seen_at: string;
+}
+
+export type AdminDevice = AdminDeviceItem;
+
+export interface AdminCustomerLicense {
+  id: number;
+  license_type: string;
+  valid_until: string;
+  is_valid: boolean;
+  status: string;
+  product_id?: number | null;
+  product_code?: string;
+  product_slug?: string;
+  product_name?: string;
 }
 
 export interface AdminCustomer {
@@ -164,15 +184,10 @@ export interface AdminCustomer {
   scan_count?: number;
   records_count?: number;
   devices: AdminDeviceItem[];
-  current_license?: {
-    id: number;
-    license_type: string;
-    valid_until: string;
-    is_valid: boolean;
-    status: string;
-    product_id?: number | null;
-    product_name?: string;
-  };
+  current_license?: AdminCustomerLicense | null;
+  licenses_by_product?:
+    | AdminCustomerLicense[]
+    | Record<string, AdminCustomerLicense>;
   created_at: string;
 }
 

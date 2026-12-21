@@ -3,7 +3,7 @@
 import { API_SYSTEM } from "@/config/api";
 import api from "@/lib/axios";
 import type { LegalInfo } from "@/types/storefront";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type BankItem = {
   code: string;
@@ -22,6 +22,8 @@ type SystemSettingsResponse = {
   bank_account_name?: string;
   legal_info?: LegalInfo;
   moit_badge_visible?: boolean;
+  admin_zalo_qr_url?: string;
+  admin_zalo_qr_hash?: string;
 };
 
 const EMPTY_LEGAL: Required<
@@ -81,6 +83,17 @@ export default function SettingsPage() {
   const [moitBadgeVisible, setMoitBadgeVisible] = useState(false);
   const [savingLegal, setSavingLegal] = useState(false);
 
+  // Ảnh Mã QR Zalo Admin State (Độc lập 100%)
+  const [currentQrUrl, setCurrentQrUrl] = useState("");
+  const [currentQrHash, setCurrentQrHash] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [supportMsg, setSupportMsg] = useState<string | null>(null);
+  const [supportError, setSupportError] = useState<string | null>(null);
+  const [savingSupport, setSavingSupport] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     void (async () => {
       try {
@@ -107,6 +120,9 @@ export default function SettingsPage() {
             });
           }
           setMoitBadgeVisible(Boolean(d.moit_badge_visible));
+          // Ảnh QR Zalo Admin & Version Hash
+          if (d.admin_zalo_qr_url) setCurrentQrUrl(d.admin_zalo_qr_url);
+          if (d.admin_zalo_qr_hash) setCurrentQrHash(d.admin_zalo_qr_hash);
         }
 
         if (publicStatusRes.status === "fulfilled" && publicStatusRes.value.data) {
@@ -123,6 +139,132 @@ export default function SettingsPage() {
       }
     })();
   }, []);
+
+  const handleFileSelect = (file: File | null) => {
+    setSupportError(null);
+    if (!file) return;
+
+    const validTypes = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
+    const validExtensions = [".png", ".jpg", ".jpeg", ".webp"];
+    const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
+
+    if (!validTypes.includes(file.type) && !validExtensions.includes(ext)) {
+      setSupportError("Định dạng tệp không hợp lệ. Vui lòng chọn ảnh .png, .jpg, .jpeg hoặc .webp.");
+      return;
+    }
+
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setSupportError(`Kích thước tệp quá lớn (${(file.size / (1024 * 1024)).toFixed(1)}MB). Vui lòng chọn tệp nhỏ hơn 5MB.`);
+      return;
+    }
+
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const cancelSelectedFile = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setSupportError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelect(e.dataTransfer.files[0]);
+    }
+  };
+
+  const saveSupport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSupportMsg(null);
+    setSupportError(null);
+
+    if (!selectedFile) {
+      setSupportError("Vui lòng chọn tệp ảnh mã QR Zalo trước khi bấm lưu.");
+      return;
+    }
+
+    setSavingSupport(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("admin_zalo_qr_image", selectedFile);
+
+      const response = await api.post<{
+        admin_zalo_qr_url?: string;
+        admin_zalo_qr_hash?: string;
+      }>(API_SYSTEM.SUPPORT, formData);
+
+      if (response.data) {
+        if (response.data.admin_zalo_qr_url !== undefined) setCurrentQrUrl(response.data.admin_zalo_qr_url);
+        if (response.data.admin_zalo_qr_hash !== undefined) setCurrentQrHash(response.data.admin_zalo_qr_hash);
+      }
+
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(null);
+      }
+      setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      setSupportMsg("Đã lưu và cập nhật ảnh mã QR Zalo Admin thành công.");
+    } catch {
+      setSupportError("Lưu ảnh mã QR Zalo thất bại. Vui lòng thử lại.");
+    } finally {
+      setSavingSupport(false);
+    }
+  };
+
+  const removeQrImage = async () => {
+    if (!window.confirm("Bạn có chắc chắn muốn xóa ảnh mã QR Zalo hiện tại trên hệ thống?")) {
+      return;
+    }
+
+    setSupportMsg(null);
+    setSupportError(null);
+    setSavingSupport(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("remove_zalo_qr", "true");
+
+      await api.post(API_SYSTEM.SUPPORT, formData);
+
+      setCurrentQrUrl("");
+      setCurrentQrHash("");
+      cancelSelectedFile();
+      setSupportMsg("Đã xóa ảnh mã QR Zalo thành công.");
+    } catch {
+      setSupportError("Xóa ảnh mã QR Zalo thất bại. Vui lòng thử lại.");
+    } finally {
+      setSavingSupport(false);
+    }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -655,6 +797,200 @@ export default function SettingsPage() {
               {legalMsg}
             </p>
           )}
+        </div>
+      </form>
+
+      {/* Form 4: Mã QR Zalo Hỗ Trợ (Admin) (Độc lập 100%) */}
+      <form
+        onSubmit={saveSupport}
+        className="rounded-2xl border border-emerald-200/80 bg-linear-to-b from-emerald-50/40 via-white to-white p-5 dark:border-gray-800 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 shadow-2xs space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3 gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="text-2xl">📱</span>
+            <div>
+              <h2 className="font-semibold text-gray-900 dark:text-white text-base">
+                Mã QR Zalo Hỗ Trợ (Admin)
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Tải ảnh mã QR Zalo để đồng bộ xuống ứng dụng máy tính.
+              </p>
+            </div>
+          </div>
+          {currentQrHash && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Smart Cache Hash: <code className="font-mono">{currentQrHash}</code>
+            </span>
+          )}
+        </div>
+
+        {/* Bố cục căn đối: Khu vực Upload và Khung Xem Trước */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+          {/* Cột trái: Drag & Drop Zone */}
+          <div className="flex flex-col space-y-2">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Tải ảnh mã QR mới
+            </span>
+            <div
+              onDragEnter={handleDrag}
+              onDragLeave={handleDrag}
+              onDragOver={handleDrag}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`relative flex-1 min-h-[220px] cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition-all flex flex-col items-center justify-center space-y-2.5 ${
+                dragActive
+                  ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20"
+                  : "border-gray-300 hover:border-emerald-400 bg-gray-50/40 hover:bg-emerald-50/20 dark:border-gray-700 dark:bg-gray-950/50 dark:hover:border-emerald-500"
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    handleFileSelect(e.target.files[0]);
+                  }
+                }}
+              />
+              <span className="text-3xl">📷</span>
+              <div>
+                <p className="text-sm font-medium text-gray-800 dark:text-gray-200">
+                  Kéo thả ảnh QR vào đây hoặc <span className="text-emerald-600 dark:text-emerald-400 underline font-semibold">chọn từ máy</span>
+                </p>
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                  Định dạng: PNG, JPG, JPEG, WEBP (Tối đa 5MB)
+                </p>
+              </div>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500 bg-white/80 dark:bg-gray-900/80 px-2.5 py-1 rounded-md border border-gray-200/60 dark:border-gray-800/60">
+                💡 Khuyên dùng: Ảnh xuất trực tiếp từ Zalo để giữ chất lượng cao nhất
+              </p>
+            </div>
+          </div>
+
+          {/* Cột phải: Live Preview Frame */}
+          <div className="flex flex-col space-y-2">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Xem trước hiển thị (Live Preview)
+            </span>
+            <div className="flex-1 min-h-[220px] rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950 p-4 flex flex-col items-center justify-center text-center">
+              {previewUrl ? (
+                <div className="flex flex-col items-center space-y-3 w-full">
+                  <div className="relative w-32 h-32 rounded-xl overflow-hidden border border-emerald-400 dark:border-emerald-600 bg-white p-2 shadow-xs flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={previewUrl}
+                      alt="Ảnh xem trước QR mới chọn"
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full font-semibold text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      Ảnh mới chọn (Chưa lưu)
+                    </span>
+                    <p className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate max-w-[240px]">
+                      {selectedFile?.name}
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      Dung lượng: {selectedFile ? (selectedFile.size / 1024).toFixed(1) : 0} KB
+                    </p>
+                    <button
+                      type="button"
+                      onClick={cancelSelectedFile}
+                      className="text-error-600 hover:underline text-xs font-medium cursor-pointer pt-0.5 block mx-auto"
+                    >
+                      Hủy chọn ảnh này
+                    </button>
+                  </div>
+                </div>
+              ) : currentQrUrl ? (
+                <div className="flex flex-col items-center space-y-3 w-full">
+                  <div className="relative w-32 h-32 rounded-xl overflow-hidden border border-emerald-300 dark:border-emerald-700 bg-white p-2 shadow-xs flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={currentQrUrl}
+                      alt="Mã QR Zalo Admin hiện tại"
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full font-semibold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                      Đang áp dụng trên hệ thống
+                    </span>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[240px]">
+                      {currentQrUrl.split("/").pop()}
+                    </p>
+                    {currentQrHash && (
+                      <p className="text-[11px] text-gray-400 font-mono">
+                        Hash: {currentQrHash}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={removeQrImage}
+                      disabled={savingSupport}
+                      className="text-error-600 hover:text-error-700 text-xs font-medium inline-flex items-center gap-1 hover:underline disabled:opacity-50 cursor-pointer pt-1"
+                    >
+                      🗑️ Xóa ảnh QR hiện tại
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center space-y-2 text-gray-400 py-4">
+                  <span className="text-3xl opacity-50">📱</span>
+                  <div>
+                    <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
+                      Chưa có ảnh mã QR Zalo Admin
+                    </p>
+                    <p className="text-xs text-gray-400 mt-1">
+                      Ứng dụng máy tính sẽ hiển thị ảnh mặc định contact.jpg.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Thông báo lỗi / thành công */}
+        {supportError && (
+          <div className="rounded-lg bg-error-50 dark:bg-error-950/40 p-3 text-sm font-medium text-error-700 dark:text-error-400 border border-error-200 dark:border-error-900 flex items-center gap-2">
+            <span>⚠️</span>
+            <span>{supportError}</span>
+          </div>
+        )}
+        {supportMsg && (
+          <div className="rounded-lg bg-success-50 dark:bg-success-950/40 p-3 text-sm font-medium text-success-700 dark:text-success-400 border border-success-200 dark:border-success-900 flex items-center gap-2">
+            <span>✅</span>
+            <span>{supportMsg}</span>
+          </div>
+        )}
+
+        {/* Thanh thao tác hành động */}
+        <div className="flex items-center justify-end gap-3 pt-1">
+          <button
+            type="submit"
+            disabled={savingSupport || !selectedFile}
+            className={`rounded-lg px-6 py-2.5 text-sm font-semibold transition flex items-center gap-2 cursor-pointer shadow-xs ${
+              selectedFile && !savingSupport
+                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                : "bg-gray-200 text-gray-400 dark:bg-gray-800 dark:text-gray-500 cursor-not-allowed"
+            }`}
+          >
+            {savingSupport ? (
+              <>
+                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span>Đang lưu ảnh QR...</span>
+              </>
+            ) : (
+              <>
+                <span>💾</span>
+                <span>Lưu Ảnh QR</span>
+              </>
+            )}
+          </button>
         </div>
       </form>
 

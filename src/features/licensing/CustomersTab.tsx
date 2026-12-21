@@ -10,6 +10,8 @@ import {
 } from "@/services/licensing.service";
 import type {
   AdminCustomer,
+  AdminCustomerLicense,
+  AdminDevice,
   AdminPricingPlan,
   AdminProduct,
 } from "@/types/storefront";
@@ -26,7 +28,9 @@ interface CustomersTabProps {
 
 function getErrorText(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
-    const body = err.response?.data as { message?: string; detail?: string } | undefined;
+    const body = err.response?.data as
+      | { message?: string; detail?: string }
+      | undefined;
     return body?.message || body?.detail || err.message || fallback;
   }
   return fallback;
@@ -37,6 +41,131 @@ function formatDateInput(dateStr?: string | null): string {
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return "";
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Chuẩn hóa danh sách bản quyền theo sản phẩm từ licenses_by_product hoặc current_license. */
+function getCustomerLicenses(c: AdminCustomer): AdminCustomerLicense[] {
+  const raw = c.licenses_by_product;
+  if (Array.isArray(raw) && raw.length > 0) {
+    return raw;
+  }
+  if (raw && typeof raw === "object") {
+    const entries = Object.entries(raw);
+    if (entries.length > 0) {
+      return entries.map(([key, lic]) => ({
+        ...lic,
+        product_name: lic.product_name || lic.product_code || key,
+      }));
+    }
+  }
+  return c.current_license ? [c.current_license] : [];
+}
+
+/** Tìm tên sản phẩm theo id hoặc code trong danh mục sản phẩm hiện có. */
+function resolveProductName(
+  products: AdminProduct[],
+  productId?: number | null,
+  productCode?: string,
+  fallbackName?: string,
+): string | null {
+  if (fallbackName && fallbackName.trim()) return fallbackName.trim();
+  if (productId) {
+    const byId = products.find((p) => p.id === productId);
+    if (byId) return byId.name;
+  }
+  if (productCode) {
+    const lower = productCode.trim().toLowerCase();
+    const byCode = products.find(
+      (p) =>
+        p.code.toLowerCase() === lower || p.slug.toLowerCase() === lower,
+    );
+    if (byCode) return byCode.name;
+    return productCode.trim();
+  }
+  return null;
+}
+
+/** Thu thập danh sách tên sản phẩm (App đang dùng) duy nhất của khách hàng. */
+function getCustomerAppNames(
+  c: AdminCustomer,
+  products: AdminProduct[],
+): string[] {
+  const names: string[] = [];
+  const pushUnique = (val?: string | null) => {
+    const trimmed = val?.trim();
+    if (trimmed && !names.includes(trimmed)) {
+      names.push(trimmed);
+    }
+  };
+
+  for (const lic of getCustomerLicenses(c)) {
+    pushUnique(
+      resolveProductName(
+        products,
+        lic.product_id,
+        lic.product_code || lic.product_slug,
+        lic.product_name,
+      ),
+    );
+  }
+
+  for (const d of c.devices || []) {
+    pushUnique(
+      resolveProductName(products, d.product_id, d.product_code, d.product_name),
+    );
+  }
+
+  pushUnique(
+    resolveProductName(
+      products,
+      c.current_license?.product_id,
+      c.current_license?.product_code,
+      c.current_license?.product_name,
+    ),
+  );
+  pushUnique(
+    resolveProductName(products, c.product, c.product_code, c.product_name),
+  );
+
+  return names;
+}
+
+/** Tên hiển thị thiết bị / đời máy (ưu tiên device_model, fallback hostname). */
+function getDeviceModelLabel(d: AdminDevice): string {
+  const model = d.device_model?.trim();
+  if (model) return model;
+  const host = d.hostname?.trim();
+  if (host) return host;
+  return "Chưa rõ thiết bị";
+}
+
+/** Suy luận nền tảng Windows / Android từ platform hoặc os_name. */
+function getDevicePlatform(d: AdminDevice): "Android" | "Windows" | string {
+  const raw = `${d.platform || ""} ${d.os_name || ""}`.toLowerCase();
+  if (raw.includes("android")) return "Android";
+  if (raw.includes("win")) return "Windows";
+  if (raw.includes("mac") || raw.includes("darwin")) return "macOS";
+  if (raw.includes("ios")) return "iOS";
+  if (raw.includes("linux")) return "Linux";
+  return d.platform?.trim() || "";
+}
+
+/** Chuẩn hóa hiển thị phiên bản ứng dụng. */
+function formatAppVersion(version?: string): string {
+  const v = version?.trim();
+  if (!v) return "";
+  return v.startsWith("v") || v.startsWith("V") ? v : `v${v}`;
+}
+
+/** Badge màu nền tảng thiết bị (Windows xanh dương, Android xanh lá). */
+function platformBadgeClass(platform: string): string {
+  if (platform === "Android") {
+    return "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300";
+  }
+  if (platform === "Windows") {
+    return "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300";
+  }
+  return "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300";
 }
 
 /** Tab quản lý khách hàng, cấp/gia hạn bản quyền và khóa thiết bị theo sản phẩm. */
@@ -132,10 +261,18 @@ export default function CustomersTab({
   const filtered = customers.filter((c) => {
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
+    const deviceMatch = (c.devices || []).some(
+      (d) =>
+        (d.device_model || "").toLowerCase().includes(q) ||
+        (d.hostname || "").toLowerCase().includes(q) ||
+        (d.os_name || "").toLowerCase().includes(q) ||
+        (d.app_version || "").toLowerCase().includes(q),
+    );
     return (
       c.phone_number.toLowerCase().includes(q) ||
       (c.full_name || "").toLowerCase().includes(q) ||
-      (c.referral_code || "").toLowerCase().includes(q)
+      (c.referral_code || "").toLowerCase().includes(q) ||
+      deviceMatch
     );
   });
 
@@ -188,7 +325,8 @@ export default function CustomersTab({
   };
 
   const handleToggleDevice = async (deviceId: number, current?: boolean) => {
-    if (!confirm(`Xác nhận ${current ? "mở khóa" : "khóa"} thiết bị này?`)) return;
+    if (!confirm(`Xác nhận ${current ? "mở khóa" : "khóa"} thiết bị này?`))
+      return;
     setTogglingDeviceId(deviceId);
     try {
       const res = await toggleAdminDeviceBlacklist(deviceId);
@@ -265,19 +403,42 @@ export default function CustomersTab({
 
   const handleExportExcel = () => {
     if (filtered.length === 0) return;
-    const rows = filtered.map((c, idx) => ({
-      STT: idx + 1,
-      "Số điện thoại": c.phone_number,
-      "Họ tên": c.full_name || "",
-      "Sản phẩm": c.product_name || c.current_license?.product_name || "",
-      "Gói bản quyền": c.current_license?.license_type || "Chưa có",
-      "Trạng thái": c.current_license?.is_valid ? "Còn hạn" : "Hết hạn",
-      "Hạn sử dụng": c.current_license
-        ? new Date(c.current_license.valid_until).toLocaleDateString("vi-VN")
-        : "—",
-      "Thiết bị": c.devices?.length || 0,
-      "Ngày đăng ký": new Date(c.created_at).toLocaleString("vi-VN"),
-    }));
+    const rows = filtered.map((c, idx) => {
+      const appNames = getCustomerAppNames(c, products);
+      const devices = c.devices || [];
+      const deviceModels = devices
+        .map((d) => {
+          const platform = getDevicePlatform(d);
+          const model = getDeviceModelLabel(d);
+          return platform ? `${model} (${platform})` : model;
+        })
+        .join("; ");
+      const osList = Array.from(
+        new Set(devices.map((d) => d.os_name?.trim()).filter(Boolean)),
+      ).join("; ");
+      const versionList = Array.from(
+        new Set(
+          devices.map((d) => formatAppVersion(d.app_version)).filter(Boolean),
+        ),
+      ).join("; ");
+
+      return {
+        STT: idx + 1,
+        "Họ tên": c.full_name || "",
+        "Số điện thoại": c.phone_number,
+        "Sản phẩm": appNames.join(", "),
+        "Thiết bị / Đời máy": deviceModels || "Chưa có",
+        "Hệ điều hành": osList || "—",
+        "Phiên bản App": versionList || "—",
+        "Số thiết bị": devices.length,
+        "Gói bản quyền": c.current_license?.license_type || "Chưa có",
+        "Trạng thái": c.current_license?.is_valid ? "Còn hạn" : "Hết hạn",
+        "Hạn sử dụng": c.current_license
+          ? new Date(c.current_license.valid_until).toLocaleDateString("vi-VN")
+          : "—",
+        "Ngày đăng ký": new Date(c.created_at).toLocaleString("vi-VN"),
+      };
+    });
     const sheet = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, sheet, "KhachHang");
@@ -295,8 +456,8 @@ export default function CustomersTab({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm SĐT, họ tên, mã giới thiệu..."
-            className="w-72 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+            placeholder="Tìm họ tên, SĐT, mã giới thiệu, tên thiết bị / đời máy..."
+            className="w-full sm:w-80 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
           />
           <span className="text-xs text-gray-500">
             Hiển thị <strong>{filtered.length}</strong> / {customers.length} khách
@@ -313,76 +474,211 @@ export default function CustomersTab({
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+      {/* Bảng Desktop */}
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-gray-100 bg-gray-50/70 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-950/30 dark:text-gray-400">
             <tr>
-              <th className="px-4 py-3">SĐT</th>
-              <th className="px-4 py-3">Họ tên</th>
-              <th className="px-4 py-3">Bản quyền hiện tại</th>
-              <th className="px-4 py-3">Hạn sử dụng</th>
-              <th className="px-4 py-3">Thiết bị</th>
-              <th className="px-4 py-3">Hoạt động gần nhất</th>
+              <th className="px-4 py-3">Khách hàng</th>
+              <th className="px-4 py-3">App đang dùng</th>
+              <th className="px-4 py-3">Thiết bị / Đời máy</th>
+              <th className="px-4 py-3">Hệ điều hành &amp; Phiên bản</th>
+              <th className="px-4 py-3">Trạng thái gói &amp; Hạn dùng</th>
               <th className="px-4 py-3 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
                   Đang tải...
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
                   Không có khách hàng phù hợp.
                 </td>
               </tr>
             ) : (
               filtered.map((c) => {
                 const lic = c.current_license;
+                const licenses = getCustomerLicenses(c);
+                const appNames = getCustomerAppNames(c, products);
+                const devices = c.devices || [];
+
                 return (
                   <tr
                     key={c.id}
-                    className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30"
+                    className="align-top hover:bg-gray-50/50 dark:hover:bg-gray-800/30"
                   >
-                    <td className="px-4 py-3 font-semibold text-gray-900 dark:text-white">
-                      {c.phone_number}
-                    </td>
-                    <td className="px-4 py-3 text-gray-700 dark:text-gray-200">
-                      {c.full_name || "—"}
-                    </td>
+                    {/* Họ tên + SĐT */}
                     <td className="px-4 py-3">
-                      {lic ? (
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-xs font-bold ${
-                            lic.is_valid
-                              ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
-                              : "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300"
-                          }`}
-                        >
-                          {lic.license_type}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-gray-400">Chưa có</span>
+                      <div className="font-semibold text-gray-900 dark:text-white">
+                        {c.full_name || "Chưa cập nhật tên"}
+                      </div>
+                      <div className="mt-0.5 font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        {c.phone_number}
+                      </div>
+                      {c.last_used_at && (
+                        <div className="mt-0.5 text-[11px] text-gray-400">
+                          Hoạt động:{" "}
+                          {new Date(c.last_used_at).toLocaleString("vi-VN")}
+                        </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-700 dark:text-gray-300">
-                      {lic
-                        ? new Date(lic.valid_until).toLocaleDateString("vi-VN")
-                        : "—"}
+
+                    {/* App đang dùng */}
+                    <td className="px-4 py-3">
+                      {appNames.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {appNames.map((name) => (
+                            <span
+                              key={name}
+                              className="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            >
+                              {name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400">Chưa gắn app</span>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {c.devices?.length || 0} máy
+
+                    {/* Thiết bị / Đời máy */}
+                    <td className="px-4 py-3">
+                      {devices.length === 0 ? (
+                        <span className="text-xs text-gray-400">0 máy</span>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {devices.map((d) => {
+                            const platform = getDevicePlatform(d);
+                            return (
+                              <div
+                                key={d.id}
+                                className="flex flex-wrap items-center gap-1.5 text-xs"
+                              >
+                                <span
+                                  className={`font-medium ${
+                                    d.is_blacklisted
+                                      ? "line-through text-red-500"
+                                      : "text-gray-800 dark:text-gray-200"
+                                  }`}
+                                >
+                                  {getDeviceModelLabel(d)}
+                                </span>
+                                {platform && (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${platformBadgeClass(platform)}`}
+                                  >
+                                    {platform}
+                                  </span>
+                                )}
+                                {d.is_blacklisted && (
+                                  <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600 dark:bg-red-950/40 dark:text-red-300">
+                                    Đã khóa
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {c.last_used_at
-                        ? new Date(c.last_used_at).toLocaleString("vi-VN")
-                        : "Chưa hoạt động"}
+
+                    {/* Hệ điều hành & Phiên bản App */}
+                    <td className="px-4 py-3">
+                      {devices.length === 0 ? (
+                        <span className="text-xs text-gray-400">—</span>
+                      ) : (
+                        <div className="space-y-1.5 text-xs">
+                          {devices.map((d) => {
+                            const ver = formatAppVersion(d.app_version);
+                            return (
+                              <div
+                                key={`os-${d.id}`}
+                                className="flex flex-wrap items-center gap-1.5"
+                              >
+                                <span className="text-gray-700 dark:text-gray-300">
+                                  {d.os_name || "Chưa rõ HĐH"}
+                                </span>
+                                {ver && (
+                                  <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                    {ver}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </td>
+
+                    {/* Trạng thái gói & Hạn dùng */}
+                    <td className="px-4 py-3">
+                      {licenses.length > 0 ? (
+                        <div className="space-y-1.5">
+                          {licenses.map((item, index) => {
+                            const prodLabel = resolveProductName(
+                              products,
+                              item.product_id,
+                              item.product_code || item.product_slug,
+                              item.product_name,
+                            );
+                            return (
+                              <div
+                                key={`${item.id ?? index}-${item.product_id ?? index}`}
+                                className="space-y-0.5"
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`rounded-md px-2 py-0.5 text-xs font-bold ${
+                                      item.is_valid
+                                        ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
+                                        : "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300"
+                                    }`}
+                                  >
+                                    {item.license_type}
+                                  </span>
+                                  <span className="text-xs text-gray-700 dark:text-gray-300">
+                                    {new Date(item.valid_until).toLocaleDateString(
+                                      "vi-VN",
+                                    )}
+                                  </span>
+                                </div>
+                                {licenses.length > 1 && prodLabel && (
+                                  <div className="text-[11px] text-gray-400">
+                                    {prodLabel}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : lic ? (
+                        <div className="space-y-0.5">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-xs font-bold ${
+                              lic.is_valid
+                                ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
+                                : "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300"
+                            }`}
+                          >
+                            {lic.license_type}
+                          </span>
+                          <div className="text-xs text-gray-700 dark:text-gray-300">
+                            {new Date(lic.valid_until).toLocaleDateString("vi-VN")}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400">Chưa có gói</span>
+                      )}
+                    </td>
+
+                    {/* Thao tác */}
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1.5">
+                      <div className="inline-flex flex-wrap justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => openIssueModal(c)}
@@ -412,6 +708,172 @@ export default function CustomersTab({
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile Card View (< md) */}
+      <div className="block md:hidden space-y-3">
+        {loading ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-xs text-gray-400 dark:border-gray-800 dark:bg-gray-900">
+            Đang tải...
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-xs text-gray-400 dark:border-gray-800 dark:bg-gray-900">
+            Không có khách hàng phù hợp.
+          </div>
+        ) : (
+          filtered.map((c) => {
+            const licenses = getCustomerLicenses(c);
+            const appNames = getCustomerAppNames(c, products);
+            const devices = c.devices || [];
+
+            return (
+              <div
+                key={`mob-cust-${c.id}`}
+                className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs dark:border-gray-800 dark:bg-gray-900 space-y-3"
+              >
+                {/* Header: Họ tên + SĐT + Trạng thái gói */}
+                <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-2.5 dark:border-gray-800">
+                  <div>
+                    <div className="text-sm font-bold text-gray-900 dark:text-white">
+                      {c.full_name || "Chưa cập nhật tên"}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      {c.phone_number}
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {licenses.length > 0 ? (
+                      licenses.map((item, idx) => (
+                        <div
+                          key={`mob-lic-${item.id ?? idx}`}
+                          className="flex items-center gap-1.5"
+                        >
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                              item.is_valid
+                                ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
+                                : "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300"
+                            }`}
+                          >
+                            {item.license_type}
+                          </span>
+                          <span className="text-[11px] text-gray-600 dark:text-gray-300">
+                            {new Date(item.valid_until).toLocaleDateString(
+                              "vi-VN",
+                            )}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <span className="text-xs text-gray-400">Chưa có gói</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* App đang dùng */}
+                <div className="space-y-1 text-xs">
+                  <div className="font-semibold text-gray-500 dark:text-gray-400">
+                    App đang dùng
+                  </div>
+                  {appNames.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {appNames.map((name) => (
+                        <span
+                          key={`mob-app-${c.id}-${name}`}
+                          className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-gray-400">Chưa gắn app</span>
+                  )}
+                </div>
+
+                {/* Thiết bị / Đời máy + HĐH + Phiên bản */}
+                <div className="space-y-1.5 text-xs">
+                  <div className="font-semibold text-gray-500 dark:text-gray-400">
+                    Thiết bị ({devices.length})
+                  </div>
+                  {devices.length === 0 ? (
+                    <div className="text-gray-400">Chưa có thiết bị đăng nhập</div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {devices.map((d) => {
+                        const platform = getDevicePlatform(d);
+                        const ver = formatAppVersion(d.app_version);
+                        return (
+                          <div
+                            key={`mob-dev-${d.id}`}
+                            className="rounded-xl border border-gray-100 bg-gray-50/70 p-2.5 dark:border-gray-800 dark:bg-gray-950/50"
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`font-semibold ${
+                                  d.is_blacklisted
+                                    ? "line-through text-red-500"
+                                    : "text-gray-900 dark:text-white"
+                                }`}
+                              >
+                                {getDeviceModelLabel(d)}
+                              </span>
+                              {platform && (
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${platformBadgeClass(platform)}`}
+                                >
+                                  {platform}
+                                </span>
+                              )}
+                              {ver && (
+                                <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-gray-700 border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                                  {ver}
+                                </span>
+                              )}
+                              {d.is_blacklisted && (
+                                <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600">
+                                  Đã khóa
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                              HĐH: {d.os_name || "Chưa rõ"}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Hành động */}
+                <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-2.5 dark:border-gray-800">
+                  <button
+                    type="button"
+                    onClick={() => openIssueModal(c)}
+                    className="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-100 dark:bg-brand-950/40 dark:text-brand-300"
+                  >
+                    + Cấp hạn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(c)}
+                    className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200"
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCustomer(c)}
+                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+                  >
+                    Xóa
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* Modal Sửa khách hàng & Khóa thiết bị */}
@@ -538,35 +1000,59 @@ export default function CustomersTab({
                     <p className="text-xs text-gray-400">Chưa có thiết bị.</p>
                   ) : (
                     <div className="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
-                      {editing.devices.map((d) => (
-                        <div
-                          key={d.id}
-                          className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                        >
-                          <div>
-                            <div className="font-semibold text-gray-900 dark:text-white">
-                              {d.hostname || "Thiết bị"} ({d.os_name || "OS"})
-                            </div>
-                            <div className="font-mono text-[11px] text-gray-400">
-                              {d.machine_fingerprint.slice(0, 14)}...
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={togglingDeviceId === d.id}
-                            onClick={() =>
-                              handleToggleDevice(d.id, d.is_blacklisted)
-                            }
-                            className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                              d.is_blacklisted
-                                ? "bg-success-600 text-white"
-                                : "border border-red-200 bg-red-50 text-red-600"
-                            }`}
+                      {editing.devices.map((d) => {
+                        const platform = getDevicePlatform(d);
+                        const ver = formatAppVersion(d.app_version);
+                        return (
+                          <div
+                            key={d.id}
+                            className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
                           >
-                            {d.is_blacklisted ? "Mở khóa" : "Khóa máy"}
-                          </button>
-                        </div>
-                      ))}
+                            <div className="space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900 dark:text-white">
+                                <span>{getDeviceModelLabel(d)}</span>
+                                {platform && (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${platformBadgeClass(platform)}`}
+                                  >
+                                    {platform}
+                                  </span>
+                                )}
+                                {ver && (
+                                  <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                    {ver}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                                HĐH: {d.os_name || "Chưa rõ"}
+                                {d.hostname &&
+                                d.device_model &&
+                                d.hostname !== d.device_model
+                                  ? ` · Host: ${d.hostname}`
+                                  : ""}
+                              </div>
+                              <div className="font-mono text-[11px] text-gray-400">
+                                {d.machine_fingerprint.slice(0, 14)}...
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={togglingDeviceId === d.id}
+                              onClick={() =>
+                                handleToggleDevice(d.id, d.is_blacklisted)
+                              }
+                              className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                                d.is_blacklisted
+                                  ? "bg-success-600 text-white"
+                                  : "border border-red-200 bg-red-50 text-red-600"
+                              }`}
+                            >
+                              {d.is_blacklisted ? "Mở khóa" : "Khóa máy"}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -618,11 +1104,7 @@ export default function CustomersTab({
                 Gói bản quyền
               </span>
               <select
-                value={
-                  issueForm.plan_id
-                    ? String(issueForm.plan_id)
-                    : "TRIAL"
-                }
+                value={issueForm.plan_id ? String(issueForm.plan_id) : "TRIAL"}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val === "TRIAL") {
@@ -636,7 +1118,8 @@ export default function CustomersTab({
                     const p = plans.find((item) => item.id === Number(val));
                     if (p) {
                       setIssueForm({
-                        product_id: p.product || fProductFallback(selectedProductId, products),
+                        product_id:
+                          p.product || fProductFallback(selectedProductId, products),
                         plan_id: p.id,
                         license_type: p.code,
                         duration_days: p.duration_days,

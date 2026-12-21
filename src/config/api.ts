@@ -25,6 +25,7 @@ export const API_SYSTEM = {
   GET: "/api/system/get",
   EDIT: "/api/system/edit",
   PUBLIC_CONFIG: "/api/system/public-config/",
+  SUPPORT: "/api/system/support",
   PUBLIC_UI_STATUS: "/api/system/public-ui-status/",
   BANKS: "/api/system/banks/",
 } as const;
@@ -42,6 +43,7 @@ export const API_USERS_ADMIN = {
   CREATE: "/api/users/create",
   LOCK: "/api/users/lock",
   UNLOCK: "/api/users/unlock",
+  RESET_PASSWORD: (userId: number) => `/api/users/${userId}/reset-password/`,
 } as const;
 
 export const API_LICENSING_ADMIN = {
