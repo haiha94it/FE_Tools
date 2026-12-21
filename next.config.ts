@@ -1,9 +1,7 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
   output: "standalone",
-  typescript: {
-    ignoreBuildErrors: true,
-  },
 
   async redirects() {
     return [
@@ -14,28 +12,6 @@ const nextConfig = {
 
   images: {
     formats: ["image/avif", "image/webp"],
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "testcare.chotnhanh.vn",
-      },
-      {
-        protocol: "https",
-        hostname: "care.chotnhanh.vn",
-      },
-      {
-        protocol: "https",
-        hostname: "zalo-api.zadn.vn",
-      },
-      {
-        protocol: "https",
-        hostname: "**.zdn.vn",
-      },
-      {
-        protocol: "https",
-        hostname: "**.zadn.vn",
-      },
-    ],
   },
 
   webpack(config) {
@@ -78,7 +54,6 @@ const nextConfig = {
       },
     },
   },
-  
 };
 
 export default nextConfig;

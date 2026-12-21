@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [...ROBOTS_DISALLOW],
       },
     ],
-    sitemap: `${siteUrl}/sitemap.xml`,
-    host: siteUrl,
+    sitemap: siteUrl ? `${siteUrl}/sitemap.xml` : "/sitemap.xml",
+    ...(siteUrl ? { host: siteUrl } : {}),
   };
 }

@@ -59,6 +59,7 @@ export const mainNavItems: NavItemConfig[] = [
     path: "/agency-portal",
     icon: "group",
     iconTone: "purple",
+    hidden: true,
   },
   {
     name: "Người dùng",

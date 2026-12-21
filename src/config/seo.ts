@@ -1,21 +1,26 @@
 import { APP_NAME, LEGAL_BRAND_NAME } from "@/constants/brand";
 
-/** URL gốc site */
+/** URL gốc site — đọc động từ NEXT_PUBLIC_SITE_URL, tuyệt đối không hardcode domain. */
 export function getSiteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) return configured.replace(/\/$/, "");
-  return "https://tools.dahangsi.com";
+  if (!configured) return "";
+  try {
+    new URL(configured);
+    return configured.replace(/\/$/, "");
+  } catch {
+    return "";
+  }
 }
 
 export const SITE_NAME = APP_NAME;
-export const SITE_TAGLINE = "Máy tính online cho người làm nghề";
+export const SITE_TAGLINE = "Phần mềm bản quyền cho Windows và Android";
 export const DEFAULT_DESCRIPTION =
-  "Công Cụ Nghề — máy tính online cho người làm nghề. Tính nhanh, vào là dùng.";
+  "Công Cụ Nghề — nền tảng phần mềm tiện ích cho máy tính Windows và điện thoại Android. Tải trực tiếp, dùng thử 5 ngày, thanh toán VietQR minh bạch.";
 
 export const DEFAULT_KEYWORDS = [
-  "công cụ",
-  "calculator",
-  "đa ngành nghề",
+  "phần mềm bản quyền",
+  "phần mềm Windows",
+  "ứng dụng Android",
   APP_NAME,
   LEGAL_BRAND_NAME,
 ] as const;
@@ -23,10 +28,20 @@ export const DEFAULT_KEYWORDS = [
 export const PUBLIC_ROUTES = [
   { path: "/", changeFrequency: "weekly" as const, priority: 1 },
   { path: "/dieu-khoan", changeFrequency: "yearly" as const, priority: 0.3 },
+  { path: "/bao-mat", changeFrequency: "yearly" as const, priority: 0.3 },
+  { path: "/chinh-sach-thanh-toan", changeFrequency: "yearly" as const, priority: 0.3 },
+  { path: "/chinh-sach-giao-nhan", changeFrequency: "yearly" as const, priority: 0.3 },
+  { path: "/chinh-sach-hoan-tien", changeFrequency: "yearly" as const, priority: 0.3 },
+  { path: "/giai-quyet-khieu-nai", changeFrequency: "yearly" as const, priority: 0.3 },
 ];
 
 export const ROBOTS_DISALLOW = [
   "/dashboard",
+  "/licensing",
+  "/agency-portal",
+  "/agency-register",
+  "/signup",
+  "/me",
   "/users",
   "/settings",
   "/login",

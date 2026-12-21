@@ -31,8 +31,8 @@ const AppHeader: React.FC = () => {
     if (!pathname) return null;
     if (pathname.startsWith("/licensing")) {
       return {
-        title: "Quản trị Bản quyền & Đại lý GGMaps",
-        subtitle: "Hệ thống cấp phép Ed25519, duyệt đơn VietQR và quản lý bảng giá thủ công.",
+        title: "Quản trị Sản phẩm & Bản quyền",
+        subtitle: "Quản lý đa sản phẩm, phát hành bộ cài, bảng giá và duyệt đơn VietQR.",
       };
     }
     return null;

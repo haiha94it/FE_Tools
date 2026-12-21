@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import { DEFAULT_DESCRIPTION, getSiteUrl } from "@/config/seo";
 import { APP_NAME } from "@/constants/brand";
+import type { Metadata } from "next";
 
 export const ADMIN_ROBOTS = {
   index: false,
@@ -7,12 +8,14 @@ export const ADMIN_ROBOTS = {
 } as const;
 
 export function createRootMetadata(): Metadata {
+  const siteUrl = getSiteUrl();
   return {
+    ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
     title: {
       default: APP_NAME,
       template: `%s | ${APP_NAME}`,
     },
-    description: "Máy tính online cho người làm nghề. Tính nhanh, vào là dùng.",
+    description: DEFAULT_DESCRIPTION,
     icons: {
       icon: [
         {
@@ -39,9 +42,14 @@ export function createPublicMetadata(opts: {
   absoluteTitle?: boolean;
   keywords?: string[];
 }): Metadata {
+  const siteUrl = getSiteUrl();
+  const canonical =
+    opts.path && siteUrl ? `${siteUrl}${opts.path === "/" ? "" : opts.path}` : opts.path;
+
   return {
     title: opts.absoluteTitle ? { absolute: opts.title } : opts.title,
     description: opts.description,
     keywords: opts.keywords,
+    ...(canonical ? { alternates: { canonical } } : {}),
   };
 }

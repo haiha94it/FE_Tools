@@ -1,7 +1,9 @@
 "use client";
 
 import { API_AGENCY, API_SYSTEM } from "@/config/api";
+import { env } from "@/config/env";
 import api from "@/lib/axios";
+import { notFound } from "next/navigation";
 import { useEffect, useState } from "react";
 
 type BankItem = {
@@ -81,6 +83,13 @@ type TopupOrder = {
 };
 
 export default function AgencyPortalPage() {
+  if (!env.NEXT_PUBLIC_AGENCY_CHANNEL_ENABLED) {
+    notFound();
+  }
+  return <AgencyPortalContent />;
+}
+
+function AgencyPortalContent() {
   const [data, setData] = useState<AgencyData | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
@@ -145,7 +154,7 @@ export default function AgencyPortalPage() {
     try {
       // Gọi endpoint backend kiểm tra quyền trước khi cho tải file
       const res = await api.get<{ can_download_distribution_tag: boolean; message?: string }>(API_AGENCY.DISTRIBUTION_TAG);
-      if (res.data?.success) {
+      if (res.data?.can_download_distribution_tag) {
         const data = JSON.stringify({ agency_code: agencyCode }, null, 2);
         const blob = new Blob([data], { type: "application/json" });
         const url = URL.createObjectURL(blob);

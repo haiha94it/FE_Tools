@@ -16,6 +16,7 @@ interface PasswordInputProps {
   error?: boolean;
   hint?: string;
   autoComplete?: string;
+  required?: boolean;
 }
 
 const PasswordInput: FC<PasswordInputProps> = ({
@@ -31,6 +32,7 @@ const PasswordInput: FC<PasswordInputProps> = ({
   error = false,
   hint,
   autoComplete,
+  required,
 }) => {
   const [visible, setVisible] = useState(false);
 
@@ -57,6 +59,7 @@ const PasswordInput: FC<PasswordInputProps> = ({
         value={value}
         onChange={onChange}
         disabled={disabled}
+        required={required}
         autoComplete={
           autoComplete ??
           (name === "password" ? "current-password" : "new-password")

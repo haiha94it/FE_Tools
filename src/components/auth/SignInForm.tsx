@@ -5,6 +5,7 @@ import PasswordInput from "@/components/form/input/PasswordInput";
 import Label from "@/components/form/Label";
 import Button from "@/components/ui/button/Button";
 import { APP_NAME } from "@/constants/brand";
+import { env } from "@/config/env";
 import { useAuthStore } from "@/stores/use-auth-store";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -111,17 +112,19 @@ function SignInFormContent() {
               {isLoading ? "Đang đăng nhập..." : "Đăng nhập"}
             </Button>
 
-            <div className="text-center pt-2">
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Chưa có tài khoản?{" "}
-                <Link
-                  href="/agency-register"
-                  className="font-semibold text-brand-500 hover:text-brand-600 dark:text-brand-400"
-                >
-                  Đăng ký trở thành Đại lý
-                </Link>
-              </p>
-            </div>
+            {env.NEXT_PUBLIC_AGENCY_CHANNEL_ENABLED && (
+              <div className="text-center pt-2">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Chưa có tài khoản?{" "}
+                  <Link
+                    href="/agency-register"
+                    className="font-semibold text-brand-500 hover:text-brand-600 dark:text-brand-400"
+                  >
+                    Đăng ký trở thành Đại lý
+                  </Link>
+                </p>
+              </div>
+            )}
           </div>
         </form>
       </div>

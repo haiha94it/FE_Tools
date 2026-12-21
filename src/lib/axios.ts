@@ -1,5 +1,6 @@
 import axios from "axios";
-import { API_AUTH, API_BASE_URL } from "@/config/api";
+import { API_AUTH } from "@/config/api";
+import { getApiBaseUrl } from "@/config/env";
 import { STORAGE_KEYS } from "@/constants/storage-keys";
 import {
   API_MESSAGE_KEY,
@@ -76,7 +77,7 @@ async function performTokenRefresh(): Promise<string> {
   }
 
   const response = await axios.post(
-    `${API_BASE_URL}${API_AUTH.REFRESH}`,
+    `${getApiBaseUrl()}${API_AUTH.REFRESH}`,
     { refresh: refreshToken },
   );
   const { access, refresh } = unwrapAuthTokens(response.data);
@@ -129,13 +130,15 @@ export function logoutAndRedirect() {
 }
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
   timeout: 30_000,
   headers: { "Content-Type": "application/json" },
 });
 
 api.interceptors.request.use(
   (config) => {
+    if (!config.baseURL) {
+      config.baseURL = getApiBaseUrl();
+    }
     const token = getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;

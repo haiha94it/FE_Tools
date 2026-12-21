@@ -1,7 +1,7 @@
-import { env } from "@/config/env";
+import { getApiBaseUrl } from "@/config/env";
 
-/** Base URL API chính */
-export const API_BASE_URL = env.NEXT_PUBLIC_API_URL;
+/** Base URL API chính (client relative "", SSR dùng INTERNAL_API_URL || NEXT_PUBLIC_API_URL) */
+export const API_BASE_URL = getApiBaseUrl();
 
 export const API_AUTH = {
   LOGIN: "/api/users/login",
@@ -24,8 +24,17 @@ export const API_CATALOG = {
 export const API_SYSTEM = {
   GET: "/api/system/get",
   EDIT: "/api/system/edit",
+  PUBLIC_CONFIG: "/api/system/public-config/",
   PUBLIC_UI_STATUS: "/api/system/public-ui-status/",
   BANKS: "/api/system/banks/",
+} as const;
+
+export const API_STOREFRONT = {
+  PRODUCTS: "/api/licensing/public/products/",
+  PRODUCT_DETAIL: (slug: string) => `/api/licensing/public/products/${slug}/`,
+  CREATE_ORDER: "/api/licensing/public/orders/create/",
+  ORDER_STATUS: (orderCode: string) =>
+    `/api/licensing/public/orders/${encodeURIComponent(orderCode)}/status/`,
 } as const;
 
 export const API_USERS_ADMIN = {
@@ -36,6 +45,8 @@ export const API_USERS_ADMIN = {
 } as const;
 
 export const API_LICENSING_ADMIN = {
+  PRODUCTS: "/api/licensing/admin/products/",
+  PRODUCT_DETAIL: (id: number) => `/api/licensing/admin/products/${id}/`,
   CUSTOMERS: "/api/licensing/admin/customers/",
   CUSTOMER_DETAIL: (id: number) => `/api/licensing/admin/customers/${id}/`,
   ISSUE_LICENSE: "/api/licensing/admin/licenses/issue/",
@@ -50,14 +61,24 @@ export const API_LICENSING_ADMIN = {
   AGENCY_BALANCES: "/api/licensing/admin/agency-balances/",
   UPDATE_AGENCY_BALANCE: "/api/licensing/admin/agency-balances/update/",
   GLOBAL_AGENCY_SETTINGS: "/api/licensing/admin/agency-settings/",
-  AGENCY_PRICING_PLANS: (agencyId: number) => `/api/licensing/admin/agencies/${agencyId}/pricing-plans/`,
-  AGENCY_PRICING_PLAN_DETAIL: (agencyId: number, planId: number) => `/api/licensing/admin/agencies/${agencyId}/pricing-plans/${planId}/`,
+  AGENCY_PRICING_PLANS: (agencyId: number) =>
+    `/api/licensing/admin/agencies/${agencyId}/pricing-plans/`,
+  AGENCY_PRICING_PLAN_DETAIL: (agencyId: number, planId: number) =>
+    `/api/licensing/admin/agencies/${agencyId}/pricing-plans/${planId}/`,
   ANNOUNCEMENTS: "/api/licensing/admin/announcements/",
   ANNOUNCEMENT_DETAIL: (id: number) => `/api/licensing/admin/announcements/${id}/`,
   APP_RELEASES: "/api/licensing/admin/app-releases/",
   APP_RELEASE_DETAIL: (id: number) => `/api/licensing/admin/app-releases/${id}/`,
   APP_RELEASE_UPLOAD: "/api/licensing/admin/app-releases/upload/",
-  TOGGLE_DEVICE_BLACKLIST: (deviceId: number) => `/api/licensing/admin/devices/${deviceId}/toggle-blacklist/`,
+  UPLOAD_INIT: "/api/licensing/admin/app-releases/uploads/init/",
+  UPLOAD_CHUNK: (uploadId: string) =>
+    `/api/licensing/admin/app-releases/uploads/${encodeURIComponent(uploadId)}/chunk/`,
+  UPLOAD_COMPLETE: (uploadId: string) =>
+    `/api/licensing/admin/app-releases/uploads/${encodeURIComponent(uploadId)}/complete/`,
+  UPLOAD_STATUS: (uploadId: string) =>
+    `/api/licensing/admin/app-releases/uploads/${encodeURIComponent(uploadId)}/status/`,
+  TOGGLE_DEVICE_BLACKLIST: (deviceId: number) =>
+    `/api/licensing/admin/devices/${deviceId}/toggle-blacklist/`,
 } as const;
 
 export const API_AGENCY = {
@@ -71,4 +92,3 @@ export const API_AGENCY = {
   BANKING: "/api/licensing/agency/banking/",
   DISTRIBUTION_TAG: "/api/licensing/agency/distribution-tag/",
 } as const;
-
