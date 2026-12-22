@@ -191,6 +191,46 @@ export interface AdminCustomer {
   created_at: string;
 }
 
+export type AdminLicenseStatusFilter =
+  | "ALL"
+  | "ACTIVE"
+  | "PAID"
+  | "TRIAL"
+  | "EXPIRED"
+  | "REVOKED"
+  | "NONE";
+
+export interface AdminCustomerProfile {
+  id: number;
+  profile_id: number;
+  customer: number;
+  customer_id: number;
+  phone_number: string;
+  full_name: string;
+  customer_full_name?: string;
+  email?: string | null;
+  agency?: number | null;
+  agency_username?: string;
+  agency_fullname?: string;
+  referral_code: string;
+  referral_reward_days: number;
+  product: number;
+  product_id: number;
+  product_code: string;
+  product_name: string;
+  product_platform: ProductPlatform;
+  trial_granted: boolean;
+  is_sharing_locked: boolean;
+  scan_count?: number;
+  records_count?: number;
+  last_used_at?: string | null;
+  devices: AdminDeviceItem[];
+  current_license?: AdminCustomerLicense | null;
+  license_status: "PAID" | "TRIAL" | "EXPIRED" | "REVOKED" | "NONE" | string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AdminPaymentOrder {
   id: number;
   product?: number | null;

@@ -4,6 +4,7 @@ import type {
   AdminAnnouncement,
   AdminAppRelease,
   AdminCustomer,
+  AdminCustomerProfile,
   AdminPaymentOrder,
   AdminPricingPlan,
   AdminProduct,
@@ -68,6 +69,28 @@ export async function updateAdminCustomer(
 
 export async function deleteAdminCustomer(id: number): Promise<void> {
   await api.delete(API_LICENSING_ADMIN.CUSTOMER_DETAIL(id));
+}
+
+export async function fetchAdminCustomerProfiles(params?: {
+  product_id?: number | null;
+  status?: string;
+  search?: string;
+}): Promise<AdminCustomerProfile[]> {
+  const query: Record<string, string | number> = {};
+  if (params?.product_id) query.product_id = params.product_id;
+  if (params?.status && params.status !== "ALL") query.status = params.status;
+  if (params?.search && params.search.trim()) query.search = params.search.trim();
+  const res = await api.get<AdminCustomerProfile[]>(
+    API_LICENSING_ADMIN.CUSTOMER_PROFILES,
+    Object.keys(query).length > 0 ? { params: query } : undefined,
+  );
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function deleteAdminCustomerProfile(
+  profileId: number,
+): Promise<void> {
+  await api.delete(API_LICENSING_ADMIN.CUSTOMER_PROFILE_DETAIL(profileId));
 }
 
 export async function issueAdminLicense(

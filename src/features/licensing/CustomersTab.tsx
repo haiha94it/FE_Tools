@@ -1,30 +1,51 @@
 "use client";
 
 import {
-  deleteAdminCustomer,
-  fetchAdminCustomers,
+  deleteAdminCustomerProfile,
+  fetchAdminCustomerProfiles,
   fetchAdminPricingPlans,
   issueAdminLicense,
   toggleAdminDeviceBlacklist,
   updateAdminCustomer,
 } from "@/services/licensing.service";
 import type {
-  AdminCustomer,
-  AdminCustomerLicense,
+  AdminCustomerProfile,
   AdminDevice,
+  AdminLicenseStatusFilter,
   AdminPricingPlan,
   AdminProduct,
 } from "@/types/storefront";
 import axios from "axios";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 
 interface CustomersTabProps {
   products: AdminProduct[];
   selectedProductId: number | null;
+  onSelectProductId?: (productId: number | null) => void;
   refreshSignal: number;
   onNotify: (msg: string) => void;
 }
+
+const LICENSE_STATUS_OPTIONS: Array<{
+  value: AdminLicenseStatusFilter;
+  label: string;
+}> = [
+  { value: "ALL", label: "Tất cả trạng thái" },
+  { value: "ACTIVE", label: "Còn hạn (Tất cả)" },
+  { value: "PAID", label: "Trả phí còn hạn" },
+  { value: "TRIAL", label: "Đang dùng thử" },
+  { value: "EXPIRED", label: "Đã hết hạn" },
+  { value: "REVOKED", label: "Đã thu hồi" },
+  { value: "NONE", label: "Chưa có gói" },
+];
+
+const FALLBACK_APP_BADGE_PALETTE = [
+  "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/60",
+  "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
+  "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-800/60",
+  "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60",
+];
 
 function getErrorText(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
@@ -43,91 +64,55 @@ function formatDateInput(dateStr?: string | null): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Chuẩn hóa danh sách bản quyền theo sản phẩm từ licenses_by_product hoặc current_license. */
-function getCustomerLicenses(c: AdminCustomer): AdminCustomerLicense[] {
-  const raw = c.licenses_by_product;
-  if (Array.isArray(raw) && raw.length > 0) {
-    return raw;
+/** Màu badge phân biệt từng ứng dụng (GGmaps, Clone App, Quy Hoạch và các app mở rộng sau này). */
+function appBadgeClass(productCode?: string, productId?: number): string {
+  const code = (productCode || "").toLowerCase();
+  if (code === "ggmaps") {
+    return "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60";
   }
-  if (raw && typeof raw === "object") {
-    const entries = Object.entries(raw);
-    if (entries.length > 0) {
-      return entries.map(([key, lic]) => ({
-        ...lic,
-        product_name: lic.product_name || lic.product_code || key,
-      }));
-    }
+  if (code === "clone_app") {
+    return "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60";
   }
-  return c.current_license ? [c.current_license] : [];
+  if (code === "quyhoach") {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60";
+  }
+  const idx =
+    Math.abs(
+      (productId || 0) +
+        code.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0),
+    ) % FALLBACK_APP_BADGE_PALETTE.length;
+  return FALLBACK_APP_BADGE_PALETTE[idx];
 }
 
-/** Tìm tên sản phẩm theo id hoặc code trong danh mục sản phẩm hiện có. */
-function resolveProductName(
-  products: AdminProduct[],
-  productId?: number | null,
-  productCode?: string,
-  fallbackName?: string,
-): string | null {
-  if (fallbackName && fallbackName.trim()) return fallbackName.trim();
-  if (productId) {
-    const byId = products.find((p) => p.id === productId);
-    if (byId) return byId.name;
+/** Nhãn tiếng Việt cho trạng thái gói bản quyền của hồ sơ. */
+function licenseStatusLabel(status: string): string {
+  switch (status) {
+    case "PAID":
+      return "Trả phí còn hạn";
+    case "TRIAL":
+      return "Đang dùng thử";
+    case "EXPIRED":
+      return "Đã hết hạn";
+    case "REVOKED":
+      return "Đã thu hồi";
+    default:
+      return "Chưa có gói";
   }
-  if (productCode) {
-    const lower = productCode.trim().toLowerCase();
-    const byCode = products.find(
-      (p) =>
-        p.code.toLowerCase() === lower || p.slug.toLowerCase() === lower,
-    );
-    if (byCode) return byCode.name;
-    return productCode.trim();
-  }
-  return null;
 }
 
-/** Thu thập danh sách tên sản phẩm (App đang dùng) duy nhất của khách hàng. */
-function getCustomerAppNames(
-  c: AdminCustomer,
-  products: AdminProduct[],
-): string[] {
-  const names: string[] = [];
-  const pushUnique = (val?: string | null) => {
-    const trimmed = val?.trim();
-    if (trimmed && !names.includes(trimmed)) {
-      names.push(trimmed);
-    }
-  };
-
-  for (const lic of getCustomerLicenses(c)) {
-    pushUnique(
-      resolveProductName(
-        products,
-        lic.product_id,
-        lic.product_code || lic.product_slug,
-        lic.product_name,
-      ),
-    );
+/** Màu badge trạng thái gói bản quyền. */
+function licenseStatusBadgeClass(status: string): string {
+  switch (status) {
+    case "PAID":
+      return "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300";
+    case "TRIAL":
+      return "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300";
+    case "EXPIRED":
+    case "REVOKED":
+      return "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300";
+    default:
+      return "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300";
   }
-
-  for (const d of c.devices || []) {
-    pushUnique(
-      resolveProductName(products, d.product_id, d.product_code, d.product_name),
-    );
-  }
-
-  pushUnique(
-    resolveProductName(
-      products,
-      c.current_license?.product_id,
-      c.current_license?.product_code,
-      c.current_license?.product_name,
-    ),
-  );
-  pushUnique(
-    resolveProductName(products, c.product, c.product_code, c.product_name),
-  );
-
-  return names;
 }
 
 /** Tên hiển thị thiết bị / đời máy (ưu tiên device_model, fallback hostname). */
@@ -168,32 +153,38 @@ function platformBadgeClass(platform: string): string {
   return "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300";
 }
 
-/** Tab quản lý khách hàng, cấp/gia hạn bản quyền và khóa thiết bị theo sản phẩm. */
+/** Tab quản lý hồ sơ khách hàng độc lập theo từng ứng dụng (1 dòng = 1 CustomerProductProfile). */
 export default function CustomersTab({
   products,
   selectedProductId,
+  onSelectProductId,
   refreshSignal,
   onNotify,
 }: CustomersTabProps) {
-  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
-  const [plans, setPlans] = useState<AdminPricingPlan[]>([]);
+  const [profiles, setProfiles] = useState<AdminCustomerProfile[]>([]);
+  const [allPlans, setAllPlans] = useState<AdminPricingPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] =
+    useState<AdminLicenseStatusFilter>("ALL");
 
-  // Edit customer modal
-  const [editing, setEditing] = useState<AdminCustomer | null>(null);
+  // Edit profile modal
+  const [editing, setEditing] = useState<AdminCustomerProfile | null>(null);
   const [editForm, setEditForm] = useState({
     phone_number: "",
     full_name: "",
     email: "",
     referral_reward_days: 0,
     valid_until: "",
+    is_sharing_locked: true,
   });
-  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [togglingDeviceId, setTogglingDeviceId] = useState<number | null>(null);
 
   // Issue license modal
-  const [issueCustomer, setIssueCustomer] = useState<AdminCustomer | null>(null);
+  const [issueProfile, setIssueProfile] = useState<AdminCustomerProfile | null>(
+    null,
+  );
   const [issueForm, setIssueForm] = useState<{
     product_id: number | null;
     plan_id: number | null;
@@ -209,28 +200,33 @@ export default function CustomersTab({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [custList, planList] = await Promise.all([
-        fetchAdminCustomers(selectedProductId),
-        fetchAdminPricingPlans(selectedProductId),
+      const [profileList, planList] = await Promise.all([
+        fetchAdminCustomerProfiles({
+          product_id: selectedProductId,
+          status: statusFilter,
+        }),
+        fetchAdminPricingPlans(null),
       ]);
-      setCustomers(custList);
-      setPlans(planList.filter((p) => p.is_active && !p.agency));
+      setProfiles(profileList);
+      setAllPlans(planList.filter((p) => p.is_active && !p.agency));
     } catch {
-      onNotify("Không thể tải danh sách khách hàng.");
+      onNotify("Không thể tải danh sách hồ sơ khách hàng.");
     } finally {
       setLoading(false);
     }
-  }, [selectedProductId, onNotify]);
+  }, [selectedProductId, statusFilter, onNotify]);
 
   const [prevFetchDeps, setPrevFetchDeps] = useState({
     selectedProductId,
+    statusFilter,
     refreshSignal,
   });
   if (
     prevFetchDeps.selectedProductId !== selectedProductId ||
+    prevFetchDeps.statusFilter !== statusFilter ||
     prevFetchDeps.refreshSignal !== refreshSignal
   ) {
-    setPrevFetchDeps({ selectedProductId, refreshSignal });
+    setPrevFetchDeps({ selectedProductId, statusFilter, refreshSignal });
     setLoading(true);
   }
 
@@ -238,16 +234,19 @@ export default function CustomersTab({
     let active = true;
     const run = async () => {
       try {
-        const [custList, planList] = await Promise.all([
-          fetchAdminCustomers(selectedProductId),
-          fetchAdminPricingPlans(selectedProductId),
+        const [profileList, planList] = await Promise.all([
+          fetchAdminCustomerProfiles({
+            product_id: selectedProductId,
+            status: statusFilter,
+          }),
+          fetchAdminPricingPlans(null),
         ]);
         if (active) {
-          setCustomers(custList);
-          setPlans(planList.filter((p) => p.is_active && !p.agency));
+          setProfiles(profileList);
+          setAllPlans(planList.filter((p) => p.is_active && !p.agency));
         }
       } catch {
-        if (active) onNotify("Không thể tải danh sách khách hàng.");
+        if (active) onNotify("Không thể tải danh sách hồ sơ khách hàng.");
       } finally {
         if (active) setLoading(false);
       }
@@ -256,34 +255,44 @@ export default function CustomersTab({
     return () => {
       active = false;
     };
-  }, [selectedProductId, onNotify, refreshSignal]);
+  }, [selectedProductId, statusFilter, onNotify, refreshSignal]);
 
-  const filtered = customers.filter((c) => {
-    if (!search.trim()) return true;
+  const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const deviceMatch = (c.devices || []).some(
-      (d) =>
-        (d.device_model || "").toLowerCase().includes(q) ||
-        (d.hostname || "").toLowerCase().includes(q) ||
-        (d.os_name || "").toLowerCase().includes(q) ||
-        (d.app_version || "").toLowerCase().includes(q),
-    );
-    return (
-      c.phone_number.toLowerCase().includes(q) ||
-      (c.full_name || "").toLowerCase().includes(q) ||
-      (c.referral_code || "").toLowerCase().includes(q) ||
-      deviceMatch
-    );
-  });
+    if (!q) return profiles;
+    return profiles.filter((p) => {
+      const deviceMatch = (p.devices || []).some(
+        (d) =>
+          (d.device_model || "").toLowerCase().includes(q) ||
+          (d.hostname || "").toLowerCase().includes(q) ||
+          (d.os_name || "").toLowerCase().includes(q) ||
+          (d.app_version || "").toLowerCase().includes(q),
+      );
+      return (
+        p.phone_number.toLowerCase().includes(q) ||
+        (p.full_name || "").toLowerCase().includes(q) ||
+        (p.product_name || "").toLowerCase().includes(q) ||
+        (p.product_code || "").toLowerCase().includes(q) ||
+        (p.referral_code || "").toLowerCase().includes(q) ||
+        deviceMatch
+      );
+    });
+  }, [profiles, search]);
 
-  const openEdit = (c: AdminCustomer) => {
-    setEditing(c);
+  const issueModalPlans = useMemo(() => {
+    if (!issueProfile) return [];
+    return allPlans.filter((p) => p.product === issueProfile.product_id);
+  }, [allPlans, issueProfile]);
+
+  const openEdit = (p: AdminCustomerProfile) => {
+    setEditing(p);
     setEditForm({
-      phone_number: c.phone_number,
-      full_name: c.full_name || "",
-      email: c.email || "",
-      referral_reward_days: c.referral_reward_days || 0,
-      valid_until: formatDateInput(c.current_license?.valid_until),
+      phone_number: p.phone_number,
+      full_name: p.full_name || "",
+      email: p.email || "",
+      referral_reward_days: p.referral_reward_days || 0,
+      valid_until: formatDateInput(p.current_license?.valid_until),
+      is_sharing_locked: Boolean(p.is_sharing_locked),
     });
   };
 
@@ -302,25 +311,29 @@ export default function CustomersTab({
     }));
   };
 
-  const handleSaveCustomer = async (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    setSavingCustomer(true);
+    setSavingProfile(true);
     try {
-      await updateAdminCustomer(editing.id, {
+      await updateAdminCustomer(editing.customer_id, {
+        product_id: editing.product_id,
         phone_number: editForm.phone_number,
         full_name: editForm.full_name,
         email: editForm.email,
         referral_reward_days: Number(editForm.referral_reward_days) || 0,
+        is_sharing_locked: editForm.is_sharing_locked,
         valid_until: editForm.valid_until || null,
       });
-      onNotify(`Đã cập nhật khách hàng ${editForm.phone_number}.`);
+      onNotify(
+        `Đã cập nhật hồ sơ ${editForm.phone_number} (${editing.product_name}).`,
+      );
       setEditing(null);
       await loadData();
     } catch (err) {
-      alert(getErrorText(err, "Không thể cập nhật khách hàng."));
+      alert(getErrorText(err, "Không thể cập nhật hồ sơ khách hàng."));
     } finally {
-      setSavingCustomer(false);
+      setSavingProfile(false);
     }
   };
 
@@ -349,21 +362,20 @@ export default function CustomersTab({
     }
   };
 
-  const openIssueModal = (c: AdminCustomer) => {
-    setIssueCustomer(c);
-    const defaultProduct =
-      selectedProductId || c.product || products[0]?.id || null;
-    const firstPlan = plans[0];
+  const openIssueModal = (p: AdminCustomerProfile) => {
+    setIssueProfile(p);
+    const matchedPlans = allPlans.filter((item) => item.product === p.product_id);
+    const firstPlan = matchedPlans[0];
     if (firstPlan) {
       setIssueForm({
-        product_id: firstPlan.product || defaultProduct,
+        product_id: p.product_id,
         plan_id: firstPlan.id,
         license_type: firstPlan.code,
         duration_days: firstPlan.duration_days,
       });
     } else {
       setIssueForm({
-        product_id: defaultProduct,
+        product_id: p.product_id,
         plan_id: null,
         license_type: "TRIAL",
         duration_days: 5,
@@ -373,39 +385,47 @@ export default function CustomersTab({
 
   const handleIssueLicense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!issueCustomer) return;
+    if (!issueProfile) return;
     try {
       await issueAdminLicense({
-        customer_id: issueCustomer.id,
-        product_id: issueForm.product_id || undefined,
+        customer_id: issueProfile.customer_id,
+        product_id: issueProfile.product_id,
         plan_id: issueForm.plan_id,
         license_type: issueForm.license_type,
         duration_days: issueForm.duration_days,
       });
-      onNotify(`Đã cấp bản quyền cho ${issueCustomer.phone_number}.`);
-      setIssueCustomer(null);
+      onNotify(
+        `Đã cấp bản quyền ${issueProfile.product_name} cho ${issueProfile.phone_number}.`,
+      );
+      setIssueProfile(null);
       await loadData();
     } catch (err) {
       alert(getErrorText(err, "Không thể cấp bản quyền."));
     }
   };
 
-  const handleDeleteCustomer = async (c: AdminCustomer) => {
-    if (!confirm(`Xác nhận xóa khách hàng ${c.phone_number}?`)) return;
+  const handleDeleteProfile = async (p: AdminCustomerProfile) => {
+    if (
+      !confirm(
+        `Xác nhận xóa hồ sơ ${p.phone_number} trên ứng dụng "${p.product_name}"?\nCác ứng dụng khác dùng cùng SĐT này sẽ KHÔNG bị ảnh hưởng.`,
+      )
+    )
+      return;
     try {
-      await deleteAdminCustomer(c.id);
-      onNotify(`Đã xóa khách hàng ${c.phone_number}.`);
+      await deleteAdminCustomerProfile(p.id);
+      onNotify(
+        `Đã xóa hồ sơ ${p.phone_number} trên ${p.product_name}.`,
+      );
       await loadData();
     } catch (err) {
-      alert(getErrorText(err, "Xóa khách hàng thất bại."));
+      alert(getErrorText(err, "Xóa hồ sơ thất bại."));
     }
   };
 
   const handleExportExcel = () => {
     if (filtered.length === 0) return;
-    const rows = filtered.map((c, idx) => {
-      const appNames = getCustomerAppNames(c, products);
-      const devices = c.devices || [];
+    const rows = filtered.map((p, idx) => {
+      const devices = p.devices || [];
       const deviceModels = devices
         .map((d) => {
           const platform = getDevicePlatform(d);
@@ -424,43 +444,89 @@ export default function CustomersTab({
 
       return {
         STT: idx + 1,
-        "Họ tên": c.full_name || "",
-        "Số điện thoại": c.phone_number,
-        "Sản phẩm": appNames.join(", "),
+        "Ứng dụng": p.product_name,
+        "Mã App": p.product_code,
+        "Họ tên (theo App)": p.full_name || "",
+        "Số điện thoại": p.phone_number,
         "Thiết bị / Đời máy": deviceModels || "Chưa có",
         "Hệ điều hành": osList || "—",
         "Phiên bản App": versionList || "—",
         "Số thiết bị": devices.length,
-        "Gói bản quyền": c.current_license?.license_type || "Chưa có",
-        "Trạng thái": c.current_license?.is_valid ? "Còn hạn" : "Hết hạn",
-        "Hạn sử dụng": c.current_license
-          ? new Date(c.current_license.valid_until).toLocaleDateString("vi-VN")
+        "Gói bản quyền": p.current_license?.license_type || "Chưa có",
+        "Trạng thái gói": licenseStatusLabel(p.license_status),
+        "Hạn sử dụng": p.current_license
+          ? new Date(p.current_license.valid_until).toLocaleDateString("vi-VN")
           : "—",
-        "Ngày đăng ký": new Date(c.created_at).toLocaleString("vi-VN"),
+        "Hoạt động gần nhất": p.last_used_at
+          ? new Date(p.last_used_at).toLocaleString("vi-VN")
+          : "—",
+        "Ngày tạo hồ sơ": new Date(p.created_at).toLocaleString("vi-VN"),
       };
     });
     const sheet = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, sheet, "KhachHang");
+    XLSX.utils.book_append_sheet(wb, sheet, "HoSoTheoApp");
+    const appSuffix = selectedProductId
+      ? `_${products.find((pr) => pr.id === selectedProductId)?.code || selectedProductId}`
+      : "_all_apps";
+    const statusSuffix = statusFilter !== "ALL" ? `_${statusFilter}` : "";
     XLSX.writeFile(
       wb,
-      `Danh_sach_khach_hang_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      `Ho_so_khach_hang${appSuffix}${statusSuffix}_${new Date().toISOString().slice(0, 10)}.xlsx`,
     );
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* Thanh bộ lọc trực tiếp theo Ứng dụng + Trạng thái gói + Tìm kiếm + Xuất Excel */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-gray-800 dark:bg-gray-900 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onSelectProductId && (
+            <select
+              aria-label="Lọc theo ứng dụng"
+              value={selectedProductId ?? ""}
+              onChange={(e) =>
+                onSelectProductId(
+                  e.target.value ? Number(e.target.value) : null,
+                )
+              }
+              className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-800 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+            >
+              <option value="">Tất cả ứng dụng ({products.length})</option>
+              {products.map((prod) => (
+                <option key={prod.id} value={prod.id}>
+                  {prod.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <select
+            aria-label="Lọc theo trạng thái gói"
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as AdminLicenseStatusFilter)
+            }
+            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-800 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+          >
+            {LICENSE_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm họ tên, SĐT, mã giới thiệu, tên thiết bị / đời máy..."
-            className="w-full sm:w-80 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+            placeholder="Tìm Tên, SĐT, thiết bị / đời máy, HĐH..."
+            className="w-full sm:w-72 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
           />
+
           <span className="text-xs text-gray-500">
-            Hiển thị <strong>{filtered.length}</strong> / {customers.length} khách
+            Hiển thị <strong>{filtered.length}</strong> / {profiles.length} hồ
+            sơ
           </span>
         </div>
 
@@ -468,22 +534,22 @@ export default function CustomersTab({
           type="button"
           onClick={handleExportExcel}
           disabled={filtered.length === 0}
-          className="rounded-xl border border-success-200 bg-success-50 px-3.5 py-2 text-xs font-semibold text-success-700 hover:bg-success-100 disabled:opacity-50 dark:border-success-900/50 dark:bg-success-950/40 dark:text-success-300"
+          className="shrink-0 rounded-xl border border-success-200 bg-success-50 px-3.5 py-2 text-xs font-semibold text-success-700 hover:bg-success-100 disabled:opacity-50 dark:border-success-900/50 dark:bg-success-950/40 dark:text-success-300"
         >
           Xuất Excel ({filtered.length})
         </button>
       </div>
 
-      {/* Bảng Desktop */}
+      {/* Bảng Desktop — Mỗi dòng là 1 Hồ sơ độc lập theo Ứng dụng */}
       <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-gray-100 bg-gray-50/70 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-950/30 dark:text-gray-400">
             <tr>
-              <th className="px-4 py-3">Khách hàng</th>
-              <th className="px-4 py-3">App đang dùng</th>
+              <th className="px-4 py-3">Ứng dụng</th>
+              <th className="px-4 py-3">Khách hàng (Hồ sơ)</th>
               <th className="px-4 py-3">Thiết bị / Đời máy</th>
               <th className="px-4 py-3">Hệ điều hành &amp; Phiên bản</th>
-              <th className="px-4 py-3">Trạng thái gói &amp; Hạn dùng</th>
+              <th className="px-4 py-3">Gói &amp; Hạn dùng</th>
               <th className="px-4 py-3 text-right">Thao tác</th>
             </tr>
           </thead>
@@ -497,52 +563,41 @@ export default function CustomersTab({
             ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
-                  Không có khách hàng phù hợp.
+                  Không có hồ sơ phù hợp với bộ lọc.
                 </td>
               </tr>
             ) : (
-              filtered.map((c) => {
-                const lic = c.current_license;
-                const licenses = getCustomerLicenses(c);
-                const appNames = getCustomerAppNames(c, products);
-                const devices = c.devices || [];
+              filtered.map((p) => {
+                const lic = p.current_license;
+                const devices = p.devices || [];
 
                 return (
                   <tr
-                    key={c.id}
+                    key={p.id}
                     className="align-top hover:bg-gray-50/50 dark:hover:bg-gray-800/30"
                   >
-                    {/* Họ tên + SĐT */}
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-gray-900 dark:text-white">
-                        {c.full_name || "Chưa cập nhật tên"}
-                      </div>
-                      <div className="mt-0.5 font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        {c.phone_number}
-                      </div>
-                      {c.last_used_at && (
-                        <div className="mt-0.5 text-[11px] text-gray-400">
-                          Hoạt động:{" "}
-                          {new Date(c.last_used_at).toLocaleString("vi-VN")}
-                        </div>
-                      )}
+                    {/* Ứng dụng */}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-bold ${appBadgeClass(p.product_code, p.product_id)}`}
+                      >
+                        {p.product_name}
+                      </span>
                     </td>
 
-                    {/* App đang dùng */}
+                    {/* Họ tên riêng theo App + SĐT */}
                     <td className="px-4 py-3">
-                      {appNames.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {appNames.map((name) => (
-                            <span
-                              key={name}
-                              className="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                            >
-                              {name}
-                            </span>
-                          ))}
+                      <div className="font-semibold text-gray-900 dark:text-white">
+                        {p.full_name || "Chưa cập nhật tên"}
+                      </div>
+                      <div className="mt-0.5 font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        {p.phone_number}
+                      </div>
+                      {p.last_used_at && (
+                        <div className="mt-0.5 text-[11px] text-gray-400">
+                          Hoạt động:{" "}
+                          {new Date(p.last_used_at).toLocaleString("vi-VN")}
                         </div>
-                      ) : (
-                        <span className="text-xs text-gray-400">Chưa gắn app</span>
                       )}
                     </td>
 
@@ -615,87 +670,54 @@ export default function CustomersTab({
                       )}
                     </td>
 
-                    {/* Trạng thái gói & Hạn dùng */}
+                    {/* Loại gói & Hạn dùng */}
                     <td className="px-4 py-3">
-                      {licenses.length > 0 ? (
-                        <div className="space-y-1.5">
-                          {licenses.map((item, index) => {
-                            const prodLabel = resolveProductName(
-                              products,
-                              item.product_id,
-                              item.product_code || item.product_slug,
-                              item.product_name,
-                            );
-                            return (
-                              <div
-                                key={`${item.id ?? index}-${item.product_id ?? index}`}
-                                className="space-y-0.5"
-                              >
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span
-                                    className={`rounded-md px-2 py-0.5 text-xs font-bold ${
-                                      item.is_valid
-                                        ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
-                                        : "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300"
-                                    }`}
-                                  >
-                                    {item.license_type}
-                                  </span>
-                                  <span className="text-xs text-gray-700 dark:text-gray-300">
-                                    {new Date(item.valid_until).toLocaleDateString(
-                                      "vi-VN",
-                                    )}
-                                  </span>
-                                </div>
-                                {licenses.length > 1 && prodLabel && (
-                                  <div className="text-[11px] text-gray-400">
-                                    {prodLabel}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : lic ? (
-                        <div className="space-y-0.5">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-xs font-bold ${
-                              lic.is_valid
-                                ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
-                                : "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300"
-                            }`}
-                          >
-                            {lic.license_type}
-                          </span>
-                          <div className="text-xs text-gray-700 dark:text-gray-300">
-                            {new Date(lic.valid_until).toLocaleDateString("vi-VN")}
+                      {lic ? (
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-xs font-bold ${licenseStatusBadgeClass(p.license_status)}`}
+                            >
+                              {lic.license_type}
+                            </span>
+                            <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {licenseStatusLabel(p.license_status)}
+                            </span>
+                          </div>
+                          <div className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                            Hạn:{" "}
+                            {new Date(lic.valid_until).toLocaleDateString(
+                              "vi-VN",
+                            )}
                           </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-gray-400">Chưa có gói</span>
+                        <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                          Chưa có gói
+                        </span>
                       )}
                     </td>
 
                     {/* Thao tác */}
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex flex-wrap justify-end gap-1.5">
                         <button
                           type="button"
-                          onClick={() => openIssueModal(c)}
+                          onClick={() => openIssueModal(p)}
                           className="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-100 dark:bg-brand-950/40 dark:text-brand-300"
                         >
                           + Cấp hạn
                         </button>
                         <button
                           type="button"
-                          onClick={() => openEdit(c)}
+                          onClick={() => openEdit(p)}
                           className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200"
                         >
                           Sửa
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteCustomer(c)}
+                          onClick={() => handleDeleteProfile(p)}
                           className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
                         >
                           Xóa
@@ -718,80 +740,51 @@ export default function CustomersTab({
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-xs text-gray-400 dark:border-gray-800 dark:bg-gray-900">
-            Không có khách hàng phù hợp.
+            Không có hồ sơ phù hợp với bộ lọc.
           </div>
         ) : (
-          filtered.map((c) => {
-            const licenses = getCustomerLicenses(c);
-            const appNames = getCustomerAppNames(c, products);
-            const devices = c.devices || [];
+          filtered.map((p) => {
+            const lic = p.current_license;
+            const devices = p.devices || [];
 
             return (
               <div
-                key={`mob-cust-${c.id}`}
+                key={`mob-prof-${p.id}`}
                 className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs dark:border-gray-800 dark:bg-gray-900 space-y-3"
               >
-                {/* Header: Họ tên + SĐT + Trạng thái gói */}
                 <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-2.5 dark:border-gray-800">
-                  <div>
+                  <div className="space-y-1">
+                    <span
+                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-bold ${appBadgeClass(p.product_code, p.product_id)}`}
+                    >
+                      {p.product_name}
+                    </span>
                     <div className="text-sm font-bold text-gray-900 dark:text-white">
-                      {c.full_name || "Chưa cập nhật tên"}
+                      {p.full_name || "Chưa cập nhật tên"}
                     </div>
-                    <div className="mt-0.5 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                      {c.phone_number}
+                    <div className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      {p.phone_number}
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
-                    {licenses.length > 0 ? (
-                      licenses.map((item, idx) => (
-                        <div
-                          key={`mob-lic-${item.id ?? idx}`}
-                          className="flex items-center gap-1.5"
+                    {lic ? (
+                      <>
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${licenseStatusBadgeClass(p.license_status)}`}
                         >
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                              item.is_valid
-                                ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
-                                : "bg-error-50 text-error-700 dark:bg-error-950/40 dark:text-error-300"
-                            }`}
-                          >
-                            {item.license_type}
-                          </span>
-                          <span className="text-[11px] text-gray-600 dark:text-gray-300">
-                            {new Date(item.valid_until).toLocaleDateString(
-                              "vi-VN",
-                            )}
-                          </span>
-                        </div>
-                      ))
+                          {lic.license_type}
+                        </span>
+                        <span className="text-[11px] text-gray-600 dark:text-gray-300">
+                          {new Date(lic.valid_until).toLocaleDateString("vi-VN")}
+                        </span>
+                      </>
                     ) : (
                       <span className="text-xs text-gray-400">Chưa có gói</span>
                     )}
                   </div>
                 </div>
 
-                {/* App đang dùng */}
-                <div className="space-y-1 text-xs">
-                  <div className="font-semibold text-gray-500 dark:text-gray-400">
-                    App đang dùng
-                  </div>
-                  {appNames.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {appNames.map((name) => (
-                        <span
-                          key={`mob-app-${c.id}-${name}`}
-                          className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                        >
-                          {name}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-gray-400">Chưa gắn app</span>
-                  )}
-                </div>
-
-                {/* Thiết bị / Đời máy + HĐH + Phiên bản */}
+                {/* Thiết bị */}
                 <div className="space-y-1.5 text-xs">
                   <div className="font-semibold text-gray-500 dark:text-gray-400">
                     Thiết bị ({devices.length})
@@ -846,25 +839,24 @@ export default function CustomersTab({
                   )}
                 </div>
 
-                {/* Hành động */}
                 <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-2.5 dark:border-gray-800">
                   <button
                     type="button"
-                    onClick={() => openIssueModal(c)}
+                    onClick={() => openIssueModal(p)}
                     className="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-600 hover:bg-brand-100 dark:bg-brand-950/40 dark:text-brand-300"
                   >
                     + Cấp hạn
                   </button>
                   <button
                     type="button"
-                    onClick={() => openEdit(c)}
+                    onClick={() => openEdit(p)}
                     className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200"
                   >
                     Sửa
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDeleteCustomer(c)}
+                    onClick={() => handleDeleteProfile(p)}
                     className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
                   >
                     Xóa
@@ -876,14 +868,21 @@ export default function CustomersTab({
         )}
       </div>
 
-      {/* Modal Sửa khách hàng & Khóa thiết bị */}
+      {/* Modal Sửa hồ sơ theo App & Khóa thiết bị */}
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-800 dark:bg-gray-900">
             <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-gray-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                Chi tiết khách hàng: {editing.phone_number}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Hồ sơ: {editing.phone_number}
+                </h3>
+                <span
+                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${appBadgeClass(editing.product_code, editing.product_id)}`}
+                >
+                  {editing.product_name}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
@@ -894,7 +893,7 @@ export default function CustomersTab({
             </div>
 
             <form
-              onSubmit={handleSaveCustomer}
+              onSubmit={handleSaveProfile}
               className="flex flex-1 flex-col overflow-hidden"
             >
               <div className="flex-1 space-y-4 overflow-y-auto p-6">
@@ -908,14 +907,17 @@ export default function CustomersTab({
                       required
                       value={editForm.phone_number}
                       onChange={(e) =>
-                        setEditForm({ ...editForm, phone_number: e.target.value })
+                        setEditForm({
+                          ...editForm,
+                          phone_number: e.target.value,
+                        })
                       }
                       className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
                     />
                   </label>
                   <label className="block text-xs">
                     <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Họ và tên
+                      Họ và tên (riêng cho {editing.product_name})
                     </span>
                     <input
                       type="text"
@@ -945,13 +947,16 @@ export default function CustomersTab({
 
                   <label className="block text-xs">
                     <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Ngày hết hạn bản quyền
+                      Ngày hết hạn ({editing.product_name})
                     </span>
                     <input
                       type="date"
                       value={editForm.valid_until}
                       onChange={(e) =>
-                        setEditForm({ ...editForm, valid_until: e.target.value })
+                        setEditForm({
+                          ...editForm,
+                          valid_until: e.target.value,
+                        })
                       }
                       className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
                     />
@@ -983,7 +988,10 @@ export default function CustomersTab({
                   <button
                     type="button"
                     onClick={() =>
-                      setEditForm((prev) => ({ ...prev, valid_until: "2099-12-31" }))
+                      setEditForm((prev) => ({
+                        ...prev,
+                        valid_until: "2099-12-31",
+                      }))
                     }
                     className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800"
                   >
@@ -991,10 +999,26 @@ export default function CustomersTab({
                   </button>
                 </div>
 
-                {/* Danh sách thiết bị */}
+                <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={editForm.is_sharing_locked}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        is_sharing_locked: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 rounded border-gray-300 text-emerald-600"
+                  />
+                  Khóa chia sẻ thiết bị mới trên {editing.product_name}
+                </label>
+
+                {/* Danh sách thiết bị của riêng App này */}
                 <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-gray-800">
                   <div className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                    Thiết bị đã đăng nhập ({editing.devices?.length || 0})
+                    Thiết bị đã đăng nhập {editing.product_name} (
+                    {editing.devices?.length || 0})
                   </div>
                   {!editing.devices?.length ? (
                     <p className="text-xs text-gray-400">Chưa có thiết bị.</p>
@@ -1068,10 +1092,10 @@ export default function CustomersTab({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingCustomer}
+                  disabled={savingProfile}
                   className="rounded-xl bg-brand-500 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
                 >
-                  {savingCustomer ? "Đang lưu..." : "Lưu thay đổi"}
+                  {savingProfile ? "Đang lưu..." : "Lưu thay đổi"}
                 </button>
               </div>
             </form>
@@ -1079,20 +1103,27 @@ export default function CustomersTab({
         </div>
       )}
 
-      {/* Modal Cấp bản quyền thủ công */}
-      {issueCustomer && (
+      {/* Modal Cấp bản quyền thủ công theo App của hồ sơ */}
+      {issueProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleIssueLicense}
             className="w-full max-w-md space-y-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-gray-900"
           >
             <div className="flex items-center justify-between border-b border-gray-100 pb-3 dark:border-gray-800">
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                Cấp hạn bản quyền: {issueCustomer.phone_number}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Cấp hạn: {issueProfile.phone_number}
+                </h3>
+                <span
+                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-bold ${appBadgeClass(issueProfile.product_code, issueProfile.product_id)}`}
+                >
+                  {issueProfile.product_name}
+                </span>
+              </div>
               <button
                 type="button"
-                onClick={() => setIssueCustomer(null)}
+                onClick={() => setIssueProfile(null)}
                 className="text-gray-400"
               >
                 ✕
@@ -1101,7 +1132,7 @@ export default function CustomersTab({
 
             <label className="block text-xs">
               <span className="font-semibold text-gray-700 dark:text-gray-300">
-                Gói bản quyền
+                Gói bản quyền ({issueProfile.product_name})
               </span>
               <select
                 value={issueForm.plan_id ? String(issueForm.plan_id) : "TRIAL"}
@@ -1115,11 +1146,12 @@ export default function CustomersTab({
                       duration_days: 5,
                     }));
                   } else {
-                    const p = plans.find((item) => item.id === Number(val));
+                    const p = issueModalPlans.find(
+                      (item) => item.id === Number(val),
+                    );
                     if (p) {
                       setIssueForm({
-                        product_id:
-                          p.product || fProductFallback(selectedProductId, products),
+                        product_id: issueProfile.product_id,
                         plan_id: p.id,
                         license_type: p.code,
                         duration_days: p.duration_days,
@@ -1130,7 +1162,7 @@ export default function CustomersTab({
                 className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               >
                 <option value="TRIAL">Dùng thử (TRIAL — 5 ngày)</option>
-                {plans.map((p) => (
+                {issueModalPlans.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.duration_days} ngày —{" "}
                     {p.price_vnd.toLocaleString("vi-VN")} đ)
@@ -1161,7 +1193,7 @@ export default function CustomersTab({
             <div className="flex justify-end gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
               <button
                 type="button"
-                onClick={() => setIssueCustomer(null)}
+                onClick={() => setIssueProfile(null)}
                 className="rounded-xl px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
               >
                 Hủy
@@ -1178,11 +1210,4 @@ export default function CustomersTab({
       )}
     </div>
   );
-}
-
-function fProductFallback(
-  selectedProductId: number | null,
-  products: AdminProduct[],
-): number | null {
-  return selectedProductId || products[0]?.id || null;
 }

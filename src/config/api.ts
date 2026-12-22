@@ -51,6 +51,9 @@ export const API_LICENSING_ADMIN = {
   PRODUCT_DETAIL: (id: number) => `/api/licensing/admin/products/${id}/`,
   CUSTOMERS: "/api/licensing/admin/customers/",
   CUSTOMER_DETAIL: (id: number) => `/api/licensing/admin/customers/${id}/`,
+  CUSTOMER_PROFILES: "/api/licensing/admin/customer-profiles/",
+  CUSTOMER_PROFILE_DETAIL: (id: number) =>
+    `/api/licensing/admin/customer-profiles/${id}/`,
   ISSUE_LICENSE: "/api/licensing/admin/licenses/issue/",
   REVOKE_LICENSE: (id: number) => `/api/licensing/admin/licenses/${id}/revoke/`,
   ORDERS: "/api/licensing/admin/orders/",

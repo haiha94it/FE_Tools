@@ -45,8 +45,18 @@ export default function AdminLicensingPage() {
   }, []);
 
   useEffect(() => {
-    void loadProducts();
-  }, [loadProducts]);
+    let active = true;
+    fetchAdminProducts()
+      .then((list) => {
+        if (active) setProducts(list);
+      })
+      .catch(() => {
+        if (active) setMsg("Không thể tải danh sách sản phẩm.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleRefresh = () => {
     void loadProducts();
@@ -131,6 +141,7 @@ export default function AdminLicensingPage() {
         <CustomersTab
           products={products}
           selectedProductId={selectedProductId}
+          onSelectProductId={setSelectedProductId}
           refreshSignal={refreshSignal}
           onNotify={setMsg}
         />
