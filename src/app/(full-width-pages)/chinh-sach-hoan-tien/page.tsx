@@ -20,12 +20,10 @@ export default function RefundPolicyPage() {
       {({ siteName }) => (
         <>
           <p>
-            Mỗi phần mềm trên <strong>{siteName}</strong> đều cung cấp thời gian
-            dùng thử miễn phí <strong>5 ngày</strong> (ứng dụng Windows) hoặc{" "}
-            <strong>30 ngày</strong> (ứng dụng Android) để khách hàng kiểm tra độ
-            tương thích và hiệu quả thực tế trên thiết bị của mình trước khi thanh
-            toán. Nhằm đảm bảo quyền lợi minh bạch, chúng tôi áp dụng chính sách
-            hoàn tiền rõ ràng như sau:
+            Mỗi phần mềm trên <strong>{siteName}</strong> đều cho phép khách hàng
+            trải nghiệm thực tế trước khi quyết định nâng cấp theo chính sách
+            hiển thị trong từng phần mềm. Nhằm đảm bảo quyền lợi minh bạch, chúng
+            tôi áp dụng chính sách hoàn tiền rõ ràng như sau:
           </p>
 
           <section className="space-y-2">
@@ -35,8 +33,8 @@ export default function RefundPolicyPage() {
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 Khách hàng chuyển khoản nhầm hai lần cho cùng một đơn hàng hoặc
-                chuyển thừa số tiền so với giá niêm yết (hoàn trả phần tiền chuyển
-                trùng hoặc chuyển thừa).
+                chuyển thừa số tiền so với đơn hàng đã xác nhận (hoàn trả phần
+                tiền chuyển trùng hoặc chuyển thừa).
               </li>
               <li>
                 Phần mềm phát sinh lỗi kỹ thuật nghiêm trọng từ phía hệ thống khiến

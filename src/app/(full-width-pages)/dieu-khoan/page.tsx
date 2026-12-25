@@ -18,9 +18,9 @@ export default function TermsPage() {
         <>
           <p>
             Chào mừng bạn đến với <strong>{siteName}</strong> do{" "}
-            <strong>{entityName}</strong> vận hành. Khi tải về, cài đặt, dùng thử
-            hoặc mua bản quyền phần mềm trên hệ thống, bạn xác nhận đã đọc, hiểu
-            và đồng ý tuân thủ các điều khoản dưới đây.
+            <strong>{entityName}</strong> vận hành. Khi tải về, cài đặt, trải
+            nghiệm hoặc nâng cấp phần mềm trên hệ thống, bạn xác nhận đã đọc,
+            hiểu và đồng ý tuân thủ các điều khoản dưới đây.
           </p>
 
           <section className="space-y-2">
@@ -28,10 +28,9 @@ export default function TermsPage() {
               1. Phạm vi cung cấp sản phẩm và dịch vụ
             </h2>
             <p>
-              Hệ thống cung cấp bộ cài đặt phần mềm bản quyền cho máy tính Windows
-              và điện thoại Android, kèm theo chế độ dùng thử miễn phí và các gói
-              bản quyền theo kỳ hạn hoặc trọn đời được công bố rõ ràng trên trang
-              chủ và trang chi tiết từng sản phẩm.
+              Hệ thống cung cấp bộ cài đặt phần mềm tiện ích cho máy tính Windows
+              và điện thoại Android, cho phép trải nghiệm thực tế trước khi quyết
+              định nâng cấp theo chính sách hiển thị trong từng phần mềm.
             </p>
           </section>
 
@@ -95,10 +94,10 @@ export default function TermsPage() {
             </h2>
             <p>
               Chúng tôi có quyền nâng cấp phiên bản, điều chỉnh tính năng, cập
-              nhật bảng giá hoặc thay đổi điều khoản sử dụng để phù hợp với quy
-              định pháp luật và thực tế vận hành. Các thay đổi về giá không làm
-              ảnh hưởng đến thời hạn của các gói bản quyền đã được kích hoạt trước
-              thời điểm điều chỉnh.
+              nhật chính sách gói dịch vụ hoặc thay đổi điều khoản sử dụng để phù
+              hợp với quy định pháp luật và thực tế vận hành. Các điều chỉnh mới
+              không làm ảnh hưởng đến thời hạn của các gói bản quyền đã được kích
+              hoạt trước thời điểm điều chỉnh.
             </p>
           </section>
         </>

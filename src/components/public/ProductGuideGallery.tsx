@@ -67,7 +67,10 @@ export default function ProductGuideGallery({
   const activeStep = activeIndex !== null ? steps[activeIndex] : null;
 
   return (
-    <section className="border-t border-emerald-100 bg-white py-14 sm:py-16">
+    <section
+      id="anh-huong-dan"
+      className="scroll-mt-20 border-t border-emerald-100 bg-white py-14 sm:py-16"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">

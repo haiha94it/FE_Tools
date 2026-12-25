@@ -31,7 +31,7 @@ export default function PrivacyPage() {
               1. Loại dữ liệu cá nhân chúng tôi thu thập
             </h2>
             <p>
-              Khi bạn đăng ký dùng thử, đặt mua bản quyền phần mềm hoặc liên hệ hỗ
+              Khi bạn tải, trải nghiệm thực tế, nâng cấp phần mềm hoặc liên hệ hỗ
               trợ kỹ thuật, hệ thống có thể thu thập các thông tin sau:
             </p>
             <ul className="list-disc space-y-2 pl-5">
@@ -61,16 +61,17 @@ export default function PrivacyPage() {
             </h2>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                Cấp phát quyền dùng thử, kích hoạt, gia hạn và xác thực bản quyền
-                phần mềm trên đúng thiết bị của khách hàng.
+                Cấp quyền trải nghiệm theo chính sách hiển thị trong từng phần
+                mềm, kích hoạt, gia hạn và xác thực bản quyền trên đúng thiết bị
+                của khách hàng.
               </li>
               <li>
                 Đối soát giao dịch chuyển khoản ngân hàng và xử lý yêu cầu hỗ trợ
                 kỹ thuật, bảo hành hoặc khiếu nại.
               </li>
               <li>
-                Ngăn chặn hành vi lạm dụng dùng thử, chia sẻ tài khoản trái phép
-                và đảm bảo an toàn hệ thống.
+                Ngăn chặn hành vi lạm dụng trải nghiệm, chia sẻ tài khoản trái
+                phép và đảm bảo an toàn hệ thống.
               </li>
             </ul>
           </section>

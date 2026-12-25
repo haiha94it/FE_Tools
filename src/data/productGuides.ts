@@ -1,4 +1,4 @@
-/** Dữ liệu hướng dẫn sử dụng kèm ảnh chụp thực tế cho từng sản phẩm trên Storefront. */
+/** Dữ liệu giới thiệu đời thường & hướng dẫn sử dụng kèm ảnh chụp thực tế cho từng sản phẩm trên Storefront. */
 
 export type ProductGuideFrame = "desktop" | "mobile";
 
@@ -13,6 +13,9 @@ export interface ProductGuideStep {
 export interface ProductGuideConfig {
   slug: string;
   frame: ProductGuideFrame;
+  displayName: string;
+  everydayTagline: string;
+  highlights: readonly [string, string, string];
   heading: string;
   subtitle: string;
   windowLabel?: string;
@@ -23,124 +26,148 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
   ggmaps: {
     slug: "ggmaps",
     frame: "desktop",
-    heading: "Hình ảnh hướng dẫn sử dụng thực tế",
+    displayName: "GGmaps",
+    everydayTagline:
+      "Tìm nhanh cửa hàng, quán xá, công ty kèm địa chỉ và số điện thoại rồi xuất gọn ra bảng Excel.",
+    highlights: [
+      "Nhập nhiều từ khóa một lúc để tìm danh sách cửa hàng, địa chỉ và số điện thoại nhanh chóng.",
+      "Lọc kết quả trực tiếp trên bảng và bấm Xuất Excel gọn gàng để dùng ngay cho công việc.",
+      "Tự lưu lịch sử các đợt tìm kiếm trước đó, mở xem lại hoặc xuất lại tệp bất cứ lúc nào.",
+    ],
+    heading: "Ảnh hướng dẫn sử dụng thực tế",
     subtitle:
       "Giao diện thật trên máy tính Windows — bấm vào từng ảnh để phóng to xem rõ từng bước thao tác.",
-    windowLabel: "GGMaps Desktop",
+    windowLabel: "GGmaps",
     steps: [
       {
         step: 1,
-        title: "Nhập từ khóa & cấu hình tra cứu",
+        title: "Nhập từ khóa cần tìm kiếm",
         caption:
-          "Nhập danh sách từ khóa theo từng dòng, điều chỉnh độ trễ tra cứu rồi bấm Bắt Đầu Tìm Kiếm.",
+          "Nhập danh sách từ khóa theo từng dòng, chọn tốc độ tìm phù hợp rồi bấm Bắt Đầu Tìm Kiếm.",
         image: "/images/guides/ggmaps/step-1.webp",
-        alt: "Màn hình nhập từ khóa tìm kiếm địa điểm trên GGMaps Desktop",
+        alt: "Màn hình nhập từ khóa tìm kiếm địa điểm trên phần mềm GGmaps",
       },
       {
         step: 2,
-        title: "Xem kết quả & xuất tệp Excel",
+        title: "Xem danh sách kết quả & xuất Excel",
         caption:
-          "Bảng kết quả hiển thị tên địa điểm, số điện thoại, đánh giá và số lượt review kèm nút tìm lọc nhanh và Xuất Excel.",
+          "Bảng kết quả hiển thị đầy đủ tên địa điểm, số điện thoại, điểm đánh giá và số lượt đánh giá kèm nút lọc nhanh và Xuất Excel.",
         image: "/images/guides/ggmaps/step-2.webp",
-        alt: "Bảng kết quả 12 địa điểm mẫu trên GGMaps Desktop",
+        alt: "Bảng kết quả danh sách địa điểm mẫu trên phần mềm GGmaps",
       },
       {
         step: 3,
-        title: "Quản lý lịch sử các phiên khảo sát",
+        title: "Xem lại lịch sử các đợt tìm kiếm",
         caption:
-          "Xem lại toàn bộ phiên khảo sát trước đó, tra cứu chi tiết từng địa điểm trong phiên và bấm Xuất lại Excel bất cứ lúc nào.",
+          "Mở lại toàn bộ các đợt tìm kiếm trước đó, xem chi tiết từng địa điểm và bấm Xuất lại Excel bất cứ lúc nào.",
         image: "/images/guides/ggmaps/step-3.webp",
-        alt: "Màn hình lịch sử các phiên khảo sát trên GGMaps Desktop",
+        alt: "Màn hình lịch sử các đợt tìm kiếm trên phần mềm GGmaps",
       },
       {
         step: 4,
-        title: "Tài khoản, bảo mật & hỗ trợ",
+        title: "Bảo mật thiết bị & hỗ trợ qua Zalo",
         caption:
-          "Quản lý mã giới thiệu nhận thêm ngày dùng, bật tắt khóa chia sẻ thiết bị và kết nối nhanh với bộ phận hỗ trợ qua Zalo.",
+          "Bật tắt khóa chia sẻ thiết bị để bảo vệ tài khoản và kết nối nhanh với bộ phận hỗ trợ qua Zalo khi cần hướng dẫn.",
         image: "/images/guides/ggmaps/step-4.webp",
-        alt: "Màn hình thông tin tài khoản, bảo mật thiết bị và hỗ trợ kỹ thuật trên GGMaps Desktop",
+        alt: "Màn hình bảo mật thiết bị và hỗ trợ qua Zalo trên phần mềm GGmaps",
       },
     ],
   },
   "quy-hoach": {
     slug: "quy-hoach",
     frame: "mobile",
-    heading: "Hình ảnh hướng dẫn sử dụng thực tế",
+    displayName: "Quy Hoạch",
+    everydayTagline:
+      "Xem bản đồ quy hoạch Đà Nẵng ngay trên điện thoại, chạm vào từng thửa đất để kiểm tra nhanh ngoài thực địa.",
+    highlights: [
+      "Phủ lớp bản đồ quy hoạch trực tiếp lên ảnh vệ tinh, dễ đối chiếu đường xá và vị trí thực tế.",
+      "Chạm vào thửa đất để xem số tờ, số thửa, diện tích, loại đất, địa chỉ cũ và phường mới sau sáp nhập.",
+      "Tìm nhanh theo số tờ, số thửa, tên phường hoặc nhập tọa độ Sổ đỏ (VN-2000) để định vị chính xác.",
+    ],
+    heading: "Ảnh hướng dẫn sử dụng thực tế",
     subtitle:
       "Giao diện thật trên điện thoại Android — bấm vào từng ảnh để phóng to xem chi tiết.",
     steps: [
       {
         step: 1,
-        title: "Bản đồ quy hoạch & lớp phủ trực quan",
+        title: "Xem bản đồ quy hoạch trên nền vệ tinh",
         caption:
-          "Xem bản đồ quy hoạch Đà Nẵng phủ trực tiếp lên ảnh vệ tinh, kèm thanh tìm kiếm và cụm công cụ nổi gọn gàng bên phải.",
+          "Xem bản đồ quy hoạch Đà Nẵng phủ trực tiếp lên ảnh vệ tinh, kèm thanh tìm kiếm và các nút tiện ích gọn gàng bên phải.",
         image: "/images/guides/quy-hoach/step-1.webp",
-        alt: "Màn hình bản đồ quy hoạch Đà Nẵng với lớp phủ và thanh công cụ nổi",
+        alt: "Màn hình bản đồ quy hoạch Đà Nẵng trên ứng dụng Quy Hoạch",
       },
       {
         step: 2,
-        title: "Xem chi tiết thửa đất địa chính",
+        title: "Chạm xem chi tiết từng thửa đất",
         caption:
-          "Chạm vào thửa đất để xem tờ/thửa, diện tích, loại đất, địa chỉ cũ và mới sau sáp nhập, tọa độ VN-2000/WGS-84, kích thước cạnh và xuất Phiếu A4.",
+          "Chạm vào thửa đất để xem số tờ, số thửa, diện tích, loại đất, địa chỉ cũ và mới sau sáp nhập, tọa độ Sổ đỏ (VN-2000), kích thước cạnh và xuất Phiếu A4.",
         image: "/images/guides/quy-hoach/step-2.webp",
-        alt: "Thẻ thông tin chi tiết thửa đất địa chính trên ứng dụng Quy Hoạch",
+        alt: "Thẻ thông tin chi tiết thửa đất trên ứng dụng Quy Hoạch",
       },
       {
         step: 3,
-        title: "Tìm kiếm theo tờ/thửa & phường/xã",
+        title: "Tìm kiếm theo số tờ, số thửa & phường xã",
         caption:
-          "Nhập số tờ/thửa hoặc tên phường để lọc nhanh danh sách phù hợp, hiển thị song song địa chỉ cũ và tên phường mới sau sáp nhập.",
+          "Nhập số tờ, số thửa hoặc tên phường để lọc nhanh danh sách phù hợp, hiển thị song song địa chỉ cũ và tên phường mới sau sáp nhập.",
         image: "/images/guides/quy-hoach/step-3.webp",
-        alt: "Kết quả tìm kiếm thửa đất theo tên phường Hòa Minh trên ứng dụng Quy Hoạch",
+        alt: "Kết quả tìm kiếm theo tên phường Hòa Minh trên ứng dụng Quy Hoạch",
       },
       {
         step: 4,
-        title: "Tra cứu tọa độ Sổ đỏ VN-2000",
+        title: "Tra cứu theo tọa độ Sổ đỏ (VN-2000)",
         caption:
-          "Nhập cặp tọa độ X/Y từ Sổ đỏ, dán nhiều đỉnh góc ranh hoặc liên kết Google Maps để định vị và đối chiếu quy hoạch nhanh chóng.",
+          "Nhập cặp tọa độ từ Sổ đỏ, dán nhiều đỉnh góc ranh hoặc liên kết Google Maps để định vị và kiểm tra quy hoạch nhanh chóng.",
         image: "/images/guides/quy-hoach/step-4.webp",
-        alt: "Hộp thoại tra cứu tọa độ Sổ đỏ VN-2000 trên ứng dụng Quy Hoạch",
+        alt: "Hộp thoại tra cứu tọa độ Sổ đỏ trên ứng dụng Quy Hoạch",
       },
     ],
   },
   "clone-app": {
     slug: "clone-app",
     frame: "mobile",
-    heading: "Hình ảnh hướng dẫn sử dụng thực tế",
+    displayName: "Copy App",
+    everydayTagline:
+      "Tạo nhiều bản sao ứng dụng trên cùng một điện thoại để dùng song song nhiều tài khoản gọn gàng, tách biệt.",
+    highlights: [
+      "Nhân bản nhanh các ứng dụng sẵn có trên máy để đăng nhập nhiều tài khoản mà không phải thoát ra vào lại.",
+      "Đặt tên gợi nhớ, gắn nhãn màu Công việc, Cá nhân, Bán hàng, Quan trọng để phân biệt dễ dàng.",
+      "Tích hợp Không gian riêng, Ẩn biểu tượng, Khóa ứng dụng và dọn bộ nhớ đệm ngay trên điện thoại.",
+    ],
+    heading: "Ảnh hướng dẫn sử dụng thực tế",
     subtitle:
       "Giao diện thật trên điện thoại Android — bấm vào từng ảnh để phóng to xem chi tiết.",
     steps: [
       {
         step: 1,
-        title: "Quản lý không gian nhân bản độc lập",
+        title: "Quản lý các bản sao ứng dụng gọn gàng",
         caption:
-          "Màn hình chính sắp xếp các bản sao độc lập kèm bộ lọc nhãn (Work, Personal, Business, VIP), dọn bộ nhớ đệm (Trim Cache), Private Space và Disguise.",
+          "Màn hình chính sắp xếp các bản sao tách biệt kèm lọc nhãn (Công việc, Cá nhân, Bán hàng, Quan trọng), Dọn đệm, Không gian ẩn và Ngụy trang.",
         image: "/images/guides/clone-app/step-1.webp",
-        alt: "Màn hình chính quản lý 2 bản sao Chrome độc lập trên ứng dụng Copy App",
+        alt: "Màn hình chính quản lý các bản sao ứng dụng trên Copy App",
       },
       {
         step: 2,
         title: "Chọn ứng dụng cần nhân bản",
         caption:
-          "Tìm nhanh và chọn bất kỳ ứng dụng nào đã cài trên máy (Chrome, Gmail, Drive, Calendar, Contacts...) rồi bấm Clone để bắt đầu.",
+          "Tìm nhanh và chọn bất kỳ ứng dụng nào đã cài trên điện thoại rồi bấm Nhân bản để tạo bản sao độc lập.",
         image: "/images/guides/clone-app/step-2.webp",
-        alt: "Màn hình Select App chọn ứng dụng cần nhân bản trên Copy App",
+        alt: "Màn hình Chọn ứng dụng cần nhân bản trên Copy App",
       },
       {
         step: 3,
-        title: "Tùy chỉnh số lượng & nhãn màu",
+        title: "Thiết lập số lượng & đặt tên bản sao",
         caption:
-          "Hộp thoại Clone Options cho phép tạo cùng lúc 1–5 bản sao, đặt tên hiển thị gợi nhớ và gắn nhãn màu phân loại công việc.",
+          "Hộp thoại Thiết lập bản nhân bản cho phép tạo cùng lúc từ 1 đến 5 bản sao, đặt tên hiển thị gợi nhớ và chọn nhãn màu phân loại công việc.",
         image: "/images/guides/clone-app/step-3.webp",
-        alt: "Hộp thoại Clone Options tạo nhiều bản sao trên Copy App",
+        alt: "Hộp thoại Thiết lập bản nhân bản tạo nhiều bản sao trên Copy App",
       },
       {
         step: 4,
-        title: "Trung tâm Cài đặt & bản quyền",
+        title: "Quản lý thông báo riêng cho từng bản sao",
         caption:
-          "Quản lý thông báo tách biệt (Notifications), Task Manager, khóa ứng dụng (App Lock), Private Space, ngôn ngữ và trạng thái bản quyền.",
+          "Chọn chế độ thông báo Bình thường, Tắt hoặc Ẩn nội dung cho từng bản sao độc lập, kèm nút Bật tất cả hoặc Tắt tất cả nhanh chóng.",
         image: "/images/guides/clone-app/step-4.webp",
-        alt: "Màn hình Settings trên ứng dụng Copy App",
+        alt: "Màn hình Quản lý thông báo riêng cho từng bản sao trên Copy App",
       },
     ],
   },

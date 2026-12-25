@@ -4,9 +4,6 @@ import publicApi from "@/lib/public-api";
 import type {
   ProductPlatform,
   PublicConfig,
-  PublicOrderCreateRequest,
-  PublicOrderCreateResponse,
-  PublicOrderStatusResponse,
   StorefrontProduct,
 } from "@/types/storefront";
 
@@ -48,27 +45,6 @@ export async function fetchStorefrontProducts(): Promise<StorefrontProduct[]> {
 export async function fetchStorefrontProduct(slug: string): Promise<StorefrontProduct> {
   const res = await publicApi.get<StorefrontProduct>(
     API_STOREFRONT.PRODUCT_DETAIL(slug),
-  );
-  return res.data;
-}
-
-/** Tạo đơn hàng thanh toán VietQR trên storefront. */
-export async function createPublicOrder(
-  payload: PublicOrderCreateRequest,
-): Promise<PublicOrderCreateResponse> {
-  const res = await publicApi.post<PublicOrderCreateResponse>(
-    API_STOREFRONT.CREATE_ORDER,
-    payload,
-  );
-  return res.data;
-}
-
-/** Kiểm tra trạng thái thanh toán đơn hàng công khai. */
-export async function fetchPublicOrderStatus(
-  orderCode: string,
-): Promise<PublicOrderStatusResponse> {
-  const res = await publicApi.get<PublicOrderStatusResponse>(
-    API_STOREFRONT.ORDER_STATUS(orderCode),
   );
   return res.data;
 }
@@ -115,20 +91,4 @@ export function formatDeviceSupport(
     return clean;
   }
   return "Máy tính Windows";
-}
-
-/** Định dạng giá VNĐ dễ đọc. */
-export function formatCurrencyVnd(amount: number): string {
-  return `${Math.round(amount || 0).toLocaleString("vi-VN")} đ`;
-}
-
-/** Định dạng thời hạn gói thân thiện. */
-export function formatDurationVi(days: number): string {
-  if (days >= 36500) return "Trọn đời";
-  if (days === 365 || days === 360) return "1 năm";
-  if (days % 30 === 0 && days >= 30) {
-    const months = days / 30;
-    return `${months} tháng`;
-  }
-  return `${days} ngày`;
 }

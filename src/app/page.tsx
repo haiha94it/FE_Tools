@@ -12,9 +12,9 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = createPublicMetadata({
-  title: `${APP_NAME} — Phần mềm bản quyền cho Windows và Android`,
+  title: `${APP_NAME} — Phần mềm tiện ích cho Windows và Android`,
   description:
-    "Tải bộ cài phần mềm trực tiếp, dùng thử miễn phí trên thiết bị của bạn và mua bản quyền minh bạch qua chuyển khoản VietQR.",
+    "Tải trực tiếp các phần mềm tiện ích cho máy tính Windows và điện thoại Android. Cài đặt nhanh gọn, có ảnh hướng dẫn từng bước và hỗ trợ tận tình.",
   path: "/",
   absoluteTitle: true,
 });

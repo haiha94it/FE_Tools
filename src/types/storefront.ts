@@ -40,17 +40,6 @@ export interface PublicConfig {
   public_ui_enabled: boolean;
 }
 
-export interface StorefrontPlan {
-  id: number;
-  code: string;
-  name: string;
-  duration_days: number;
-  price_vnd: number;
-  device_limit?: number;
-  description?: string;
-  is_recommended?: boolean;
-}
-
 export interface StorefrontRelease {
   version: string;
   file_size_bytes: number;
@@ -72,46 +61,9 @@ export interface StorefrontProduct {
   legal_disclaimer?: string;
   platform: ProductPlatform;
   supported_os_text?: string;
-  default_trial_days: number;
   sort_order: number;
-  plans: StorefrontPlan[];
   latest_release: StorefrontRelease | null;
   available_downloads?: StorefrontRelease[];
-}
-
-export interface PublicOrderBankInfo {
-  bank_name?: string;
-  bank_bin?: string;
-  bank_account_number?: string;
-  bank_account_name?: string;
-  amount?: number;
-  order_code?: string;
-}
-
-export interface PublicOrderCreateRequest {
-  product_slug: string;
-  plan_id: number;
-  phone_number: string;
-  full_name?: string;
-}
-
-export interface PublicOrderCreateResponse {
-  order_code: string;
-  amount_vnd: number;
-  qr_image_base64: string;
-  qr_content: string;
-  status: "PENDING" | "COMPLETED" | "CANCELLED" | string;
-  bank_info?: PublicOrderBankInfo;
-}
-
-export interface PublicOrderStatusResponse {
-  order_code: string;
-  status: "PENDING" | "COMPLETED" | "CANCELLED" | string;
-  amount_vnd: number;
-  updated_at?: string;
-  completed_at?: string | null;
-  product_name?: string;
-  plan_name?: string;
 }
 
 /* ==================== ADMIN LICENSING TYPES ==================== */

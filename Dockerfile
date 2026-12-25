@@ -35,8 +35,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 # Public env bake vào client bundle — truyền qua docker compose build.args
-ARG NEXT_PUBLIC_API_URL=https://tools.dahangsi.com
-ARG NEXT_PUBLIC_SITE_URL=https://tools.dahangsi.com
+ARG NEXT_PUBLIC_API_URL=https://congcunghe.io.vn
+ARG NEXT_PUBLIC_SITE_URL=https://congcunghe.io.vn
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_TELEMETRY_DISABLED=1

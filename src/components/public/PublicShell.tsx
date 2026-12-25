@@ -87,16 +87,16 @@ export default async function PublicShell({
               Phần mềm
             </Link>
             <Link
-              href="/#bang-gia"
-              className="transition-colors hover:text-[#059669]"
-            >
-              Bảng giá
-            </Link>
-            <Link
               href="/#huong-dan"
               className="transition-colors hover:text-[#059669]"
             >
               Hướng dẫn
+            </Link>
+            <Link
+              href="/#ho-tro"
+              className="transition-colors hover:text-[#059669]"
+            >
+              Hỗ trợ
             </Link>
             <Link
               href="/dieu-khoan"
@@ -111,7 +111,7 @@ export default async function PublicShell({
               href="/#san-pham"
               className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#059669] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10b981] focus-visible:ring-offset-2"
             >
-              Tải bộ cài
+              Tải phần mềm
             </Link>
           </div>
         </div>
@@ -129,9 +129,9 @@ export default async function PublicShell({
                 alt={siteName}
               />
               <p className="max-w-md text-sm leading-6 text-slate-600">
-                Nền tảng phần mềm tiện ích cho công việc thực tế trên máy tính
-                Windows và điện thoại Android. Tải trực tiếp, dùng thử miễn phí,
-                thanh toán minh bạch.
+                Phần mềm tiện ích dễ dùng cho công việc hằng ngày trên máy tính
+                Windows và điện thoại Android. Tải trực tiếp, cài nhanh gọn và
+                hỗ trợ tận tình.
               </p>
 
               {hasLegalRows && (

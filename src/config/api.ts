@@ -33,9 +33,6 @@ export const API_SYSTEM = {
 export const API_STOREFRONT = {
   PRODUCTS: "/api/licensing/public/products/",
   PRODUCT_DETAIL: (slug: string) => `/api/licensing/public/products/${slug}/`,
-  CREATE_ORDER: "/api/licensing/public/orders/create/",
-  ORDER_STATUS: (orderCode: string) =>
-    `/api/licensing/public/orders/${encodeURIComponent(orderCode)}/status/`,
 } as const;
 
 export const API_USERS_ADMIN = {

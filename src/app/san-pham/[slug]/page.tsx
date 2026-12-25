@@ -55,7 +55,10 @@ export default async function ProductDetailPage({
 
   return (
     <PublicShell initialConfig={config} initialProducts={products}>
-      <ProductDetailClient product={product} />
+      <ProductDetailClient
+        product={product}
+        supportChannels={config.support_channels}
+      />
     </PublicShell>
   );
 }
