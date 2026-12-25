@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = createPublicMetadata({
   title: `${APP_NAME} — Phần mềm bản quyền cho Windows và Android`,
   description:
-    "Tải bộ cài phần mềm trực tiếp, dùng thử miễn phí 5 ngày và mua bản quyền minh bạch qua chuyển khoản VietQR.",
+    "Tải bộ cài phần mềm trực tiếp, dùng thử miễn phí trên thiết bị của bạn và mua bản quyền minh bạch qua chuyển khoản VietQR.",
   path: "/",
   absoluteTitle: true,
 });

@@ -48,6 +48,7 @@ export interface StorefrontPlan {
   price_vnd: number;
   device_limit?: number;
   description?: string;
+  is_recommended?: boolean;
 }
 
 export interface StorefrontRelease {
@@ -259,6 +260,7 @@ export interface AdminPricingPlan {
   device_limit?: number;
   description?: string;
   is_active: boolean;
+  is_recommended?: boolean;
   sort_order: number;
   agency?: number | null;
 }

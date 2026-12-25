@@ -1,11 +1,12 @@
 "use client";
 
 import CheckoutModal from "@/components/public/CheckoutModal";
+import PricingGrid from "@/components/public/PricingGrid";
+import ProductGuideGallery from "@/components/public/ProductGuideGallery";
+import { getProductGuide } from "@/data/productGuides";
 import {
-  formatCurrencyVnd,
   formatDateVi,
   formatDeviceSupport,
-  formatDurationVi,
   formatFileSizeVi,
 } from "@/services/storefront.service";
 import type { StorefrontProduct } from "@/types/storefront";
@@ -16,39 +17,49 @@ interface ProductDetailClientProps {
   product: StorefrontProduct;
 }
 
-/** Trang chi tiết sản phẩm — thông tin tải đúng 4 mục đời thường, bảng giá riêng và thanh toán VietQR. */
+/** Trang chi tiết sản phẩm — thông tin tải đúng 4 mục đời thường, bảng giá riêng, ảnh hướng dẫn và thanh toán VietQR. */
 export default function ProductDetailClient({
   product,
 }: ProductDetailClientProps) {
+  const defaultPlanId =
+    product.plans?.find((p) => p.is_recommended)?.id ??
+    product.plans?.[0]?.id ??
+    null;
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(
-    product.plans?.[0]?.id ?? null,
+    defaultPlanId,
   );
 
   const release = product.latest_release;
-  const trialDays = product.default_trial_days || 5;
+  const rawTrialDays = product.default_trial_days;
+  const trialDays =
+    typeof rawTrialDays === "number" && Number.isFinite(rawTrialDays)
+      ? rawTrialDays
+      : 0;
+  const hasTrial = trialDays > 0;
   const deviceSupport = formatDeviceSupport(
     product.platform,
     release?.supported_os_text || product.supported_os_text,
   );
   const isAndroid = (product.platform || "").toUpperCase() === "ANDROID";
   const hasPlans = (product.plans?.length ?? 0) > 0;
+  const guide = getProductGuide(product.slug);
 
   const openBuyModal = (planId?: number) => {
-    setSelectedPlanId(planId ?? product.plans?.[0]?.id ?? null);
+    setSelectedPlanId(planId ?? defaultPlanId);
     setCheckoutOpen(true);
   };
 
   const installSteps = isAndroid
     ? [
-        "Bấm nút Tải dùng thử để tải tệp cài đặt trực tiếp về điện thoại Android.",
+        "Bấm nút Tải bộ cài đặt để tải tệp cài đặt trực tiếp về điện thoại Android.",
         "Mở tệp vừa tải trong mục Tệp đã tải xuống và cho phép cài đặt ứng dụng khi máy hỏi.",
-        `Mở ${product.name}, nhập số điện thoại của bạn để bắt đầu dùng thử miễn phí ${trialDays} ngày.`,
+        `Mở ${product.name}, nhập số điện thoại của bạn để kích hoạt và bắt đầu sử dụng.`,
       ]
     : [
-        "Bấm nút Tải dùng thử để tải bộ cài đặt trực tiếp về máy tính Windows.",
+        "Bấm nút Tải bộ cài đặt để tải trực tiếp về máy tính Windows.",
         "Giải nén thư mục vừa tải (nếu là tệp nén) và mở tệp chạy chương trình.",
-        `Nhập số điện thoại của bạn trên màn hình ứng dụng để dùng thử miễn phí ${trialDays} ngày.`,
+        "Nhập số điện thoại của bạn trên màn hình ứng dụng để kích hoạt và bắt đầu sử dụng.",
       ];
 
   return (
@@ -76,9 +87,11 @@ export default function ProductDetailClient({
                 <span className="inline-flex rounded-full bg-[#ecfdf5] px-3 py-1 text-xs font-semibold text-[#059669]">
                   {deviceSupport}
                 </span>
-                <span className="text-xs font-medium text-slate-600">
-                  Dùng thử miễn phí {trialDays} ngày
-                </span>
+                {hasTrial && (
+                  <span className="text-xs font-medium text-slate-600">
+                    Dùng thử miễn phí {trialDays} ngày
+                  </span>
+                )}
               </div>
 
               <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
@@ -140,7 +153,7 @@ export default function ProductDetailClient({
                     href={`/dl/${product.slug}`}
                     className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
                   >
-                    Tải dùng thử ({trialDays} ngày)
+                    Tải bộ cài đặt
                   </a>
                 ) : (
                   <div className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-semibold text-slate-400">
@@ -173,52 +186,27 @@ export default function ProductDetailClient({
             đăng ký.
           </p>
 
-          {!hasPlans ? (
-            <div className="mt-6 rounded-2xl border border-slate-200 bg-[#f0fdf4] px-6 py-10 text-center text-sm text-slate-600">
-              Các gói bản quyền cho sản phẩm này đang được cập nhật.
-            </div>
-          ) : (
-            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {product.plans.map((plan) => (
-                <div
-                  key={plan.id}
-                  className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 transition-colors hover:border-[#10b981]"
-                >
-                  <h3 className="text-lg font-bold text-slate-900">
-                    {plan.name}
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Thời hạn {formatDurationVi(plan.duration_days)} ·{" "}
-                    {plan.device_limit || 1} thiết bị
-                  </p>
-                  <div className="mt-5 border-y border-slate-100 py-4">
-                    <span className="text-3xl font-extrabold text-[#059669]">
-                      {formatCurrencyVnd(plan.price_vnd)}
-                    </span>
-                  </div>
-                  <p className="mt-4 text-sm leading-6 text-slate-600">
-                    {plan.description?.trim() ||
-                      `Bao gồm toàn bộ tính năng và hỗ trợ kỹ thuật trong ${formatDurationVi(plan.duration_days)}.`}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => openBuyModal(plan.id)}
-                    className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#059669] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
-                  >
-                    Chọn mua gói này
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <PricingGrid
+            plans={product.plans}
+            productName={product.name}
+            onSelectPlan={(plan) => openBuyModal(plan.id)}
+            ctaLabel="Chọn mua gói này"
+            emptyMessage="Các gói bản quyền cho sản phẩm này đang được cập nhật."
+            className="mt-6"
+          />
         </div>
       </section>
 
-      {/* Hướng dẫn cài đặt và dùng thử */}
+      {/* Thư viện ảnh hướng dẫn thực tế (Desktop / Mobile + Lightbox) */}
+      {guide && (
+        <ProductGuideGallery guide={guide} productName={product.name} />
+      )}
+
+      {/* Hướng dẫn cài đặt nhanh */}
       <section className="border-t border-emerald-100 bg-[#f0fdf4] py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Hướng dẫn cài đặt và dùng thử
+            Hướng dẫn cài đặt nhanh
           </h2>
           <ol className="mt-6 grid gap-5 md:grid-cols-3">
             {installSteps.map((text, idx) => (

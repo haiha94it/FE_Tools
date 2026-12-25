@@ -15,7 +15,7 @@ export function getSiteUrl(): string {
 export const SITE_NAME = APP_NAME;
 export const SITE_TAGLINE = "Phần mềm bản quyền cho Windows và Android";
 export const DEFAULT_DESCRIPTION =
-  "Công Cụ Nghề — nền tảng phần mềm tiện ích cho máy tính Windows và điện thoại Android. Tải trực tiếp, dùng thử 5 ngày, thanh toán VietQR minh bạch.";
+  "Công Cụ Nghề — nền tảng phần mềm tiện ích cho máy tính Windows và điện thoại Android. Tải trực tiếp, dùng thử miễn phí, thanh toán VietQR minh bạch.";
 
 export const DEFAULT_KEYWORDS = [
   "phần mềm bản quyền",

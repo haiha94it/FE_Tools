@@ -1,11 +1,10 @@
 "use client";
 
 import CheckoutModal from "@/components/public/CheckoutModal";
+import PricingGrid from "@/components/public/PricingGrid";
 import {
-  formatCurrencyVnd,
   formatDateVi,
   formatDeviceSupport,
-  formatDurationVi,
   formatFileSizeVi,
 } from "@/services/storefront.service";
 import type { StorefrontProduct, SupportChannels } from "@/types/storefront";
@@ -22,8 +21,8 @@ type PlatformFilter = "ALL" | "WINDOWS" | "ANDROID";
 
 const COMMITMENTS = [
   {
-    title: "Dùng thử 5 ngày mỗi máy",
-    desc: "Cài đặt và trải nghiệm thực tế ngay trước khi quyết định mua bản quyền.",
+    title: "Dùng thử miễn phí trước khi mua",
+    desc: "Cài đặt và trải nghiệm thực tế ngay trên thiết bị của bạn trước khi quyết định mua bản quyền.",
   },
   {
     title: "Tải trực tiếp từ máy chủ",
@@ -47,8 +46,8 @@ const INSTALL_STEPS = [
   },
   {
     step: "Bước 2",
-    title: "Mở ứng dụng và dùng thử 5 ngày",
-    desc: "Nhập số điện thoại để bắt đầu dùng thử miễn phí trên thiết bị của bạn mà không cần thanh toán trước.",
+    title: "Mở ứng dụng và trải nghiệm miễn phí",
+    desc: "Nhập số điện thoại để bắt đầu dùng thử trên thiết bị của bạn mà không cần thanh toán trước.",
   },
   {
     step: "Bước 3",
@@ -91,8 +90,12 @@ export default function StorefrontHome({
     null;
 
   const openCheckout = (product: StorefrontProduct, planId?: number) => {
+    const fallbackPlanId =
+      product.plans?.find((p) => p.is_recommended)?.id ??
+      product.plans?.[0]?.id ??
+      null;
     setCheckoutProduct(product);
-    setCheckoutPlanId(planId ?? product.plans?.[0]?.id ?? null);
+    setCheckoutPlanId(planId ?? fallbackPlanId);
   };
 
   return (
@@ -108,7 +111,7 @@ export default function StorefrontHome({
               Bộ phần mềm hỗ trợ công việc cho Windows và Android
             </h1>
             <p className="mt-5 text-base leading-7 text-slate-600 sm:text-lg">
-              Tải bộ cài trực tiếp từ máy chủ, dùng thử 5 ngày trên thiết bị của
+              Tải bộ cài trực tiếp từ máy chủ, dùng thử miễn phí trên thiết bị của
               bạn và mua bản quyền minh bạch qua chuyển khoản VietQR.
             </p>
 
@@ -210,7 +213,12 @@ export default function StorefrontHome({
             <div className="mt-8 grid gap-6 lg:grid-cols-3">
               {filteredProducts.map((product) => {
                 const release = product.latest_release;
-                const trialDays = product.default_trial_days || 5;
+                const trialDays =
+                  typeof product.default_trial_days === "number" &&
+                  Number.isFinite(product.default_trial_days) &&
+                  product.default_trial_days > 0
+                    ? product.default_trial_days
+                    : 0;
                 const deviceSupport = formatDeviceSupport(
                   product.platform,
                   release?.supported_os_text || product.supported_os_text,
@@ -226,9 +234,11 @@ export default function StorefrontHome({
                       <span className="inline-flex rounded-full bg-[#ecfdf5] px-3 py-1 text-xs font-semibold text-[#059669]">
                         {deviceSupport}
                       </span>
-                      <span className="text-xs font-medium text-slate-500">
-                        Dùng thử {trialDays} ngày
-                      </span>
+                      {trialDays > 0 && (
+                        <span className="text-xs font-medium text-slate-500">
+                          Dùng thử {trialDays} ngày
+                        </span>
+                      )}
                     </div>
 
                     <h3 className="mt-4 text-xl font-extrabold text-slate-900">
@@ -284,7 +294,7 @@ export default function StorefrontHome({
                             href={`/dl/${product.slug}`}
                             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#059669] px-3 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-[#047857] sm:text-sm"
                           >
-                            Tải dùng thử ({trialDays} ngày)
+                            Tải bộ cài
                           </a>
                         ) : (
                           <span className="inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded-xl bg-slate-100 px-3 py-2 text-center text-xs font-semibold text-slate-400 sm:text-sm">
@@ -365,41 +375,15 @@ export default function StorefrontHome({
               </div>
 
               {activePricingProduct && (
-                <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {activePricingProduct.plans.map((plan) => (
-                    <div
-                      key={plan.id}
-                      className="flex flex-col rounded-2xl border border-emerald-200/80 bg-white p-6"
-                    >
-                      <h3 className="text-lg font-bold text-slate-900">
-                        {plan.name}
-                      </h3>
-                      <p className="mt-1 text-sm text-slate-600">
-                        Thời hạn {formatDurationVi(plan.duration_days)} ·{" "}
-                        {plan.device_limit || 1} thiết bị
-                      </p>
-
-                      <div className="mt-5 border-y border-slate-100 py-4">
-                        <span className="text-3xl font-extrabold text-[#059669]">
-                          {formatCurrencyVnd(plan.price_vnd)}
-                        </span>
-                      </div>
-
-                      <p className="mt-4 text-sm leading-6 text-slate-600">
-                        {plan.description?.trim() ||
-                          `Sử dụng đầy đủ tính năng của ${activePricingProduct.name} trong ${formatDurationVi(plan.duration_days)} trên ${plan.device_limit || 1} thiết bị.`}
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={() => openCheckout(activePricingProduct, plan.id)}
-                        className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#059669] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
-                      >
-                        Mua gói này
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <PricingGrid
+                  plans={activePricingProduct.plans}
+                  productName={activePricingProduct.name}
+                  onSelectPlan={(plan) =>
+                    openCheckout(activePricingProduct, plan.id)
+                  }
+                  ctaLabel="Mua gói này"
+                  className="mt-6"
+                />
               )}
             </>
           )}

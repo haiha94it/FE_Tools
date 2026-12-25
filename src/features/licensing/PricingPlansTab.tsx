@@ -48,6 +48,7 @@ export default function PricingPlansTab({
     description: "",
     is_lifetime: false,
     is_active: true,
+    is_recommended: false,
     sort_order: "1",
   });
 
@@ -105,6 +106,7 @@ export default function PricingPlansTab({
       description: "",
       is_lifetime: false,
       is_active: true,
+      is_recommended: false,
       sort_order: String(plans.length + 1),
     });
     setModalOpen(true);
@@ -123,6 +125,7 @@ export default function PricingPlansTab({
       description: p.description || "",
       is_lifetime: isLife,
       is_active: p.is_active,
+      is_recommended: Boolean(p.is_recommended),
       sort_order: String(p.sort_order || 1),
     });
     setModalOpen(true);
@@ -157,6 +160,7 @@ export default function PricingPlansTab({
         device_limit: Number(form.device_limit) || 1,
         description: form.description.trim(),
         is_active: form.is_active,
+        is_recommended: form.is_recommended,
         sort_order: Number(form.sort_order) || 1,
       };
       if (editing) {
@@ -182,6 +186,22 @@ export default function PricingPlansTab({
       await loadPlans();
     } catch (err) {
       alert(getErrorText(err, "Không thể đổi trạng thái gói giá."));
+    }
+  };
+
+  /** Bật/tắt gói khuyên dùng và tải lại danh sách để phản ánh quy tắc duy nhất mỗi sản phẩm từ BE. */
+  const handleToggleRecommended = async (p: AdminPricingPlan) => {
+    const nextValue = !p.is_recommended;
+    try {
+      await updateAdminPricingPlan(p.id, { is_recommended: nextValue });
+      onNotify(
+        nextValue
+          ? `Đã đặt "${p.name}" làm gói khuyên dùng.`
+          : `Đã bỏ gắn gói khuyên dùng cho "${p.name}".`,
+      );
+      await loadPlans();
+    } catch (err) {
+      alert(getErrorText(err, "Không thể cập nhật trạng thái gói khuyên dùng."));
     }
   };
 
@@ -248,14 +268,25 @@ export default function PricingPlansTab({
           {plans.map((p) => (
             <div
               key={p.id}
-              className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs dark:border-gray-800 dark:bg-gray-900"
+              className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-2xs dark:bg-gray-900 ${
+                p.is_recommended
+                  ? "border-emerald-500 ring-1 ring-emerald-500/20 dark:border-emerald-500"
+                  : "border-gray-200 dark:border-gray-800"
+              }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="inline-block rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                      {getProductName(p)}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-block rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        {getProductName(p)}
+                      </span>
+                      {p.is_recommended && (
+                        <span className="inline-block rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                          ★ Khuyên dùng
+                        </span>
+                      )}
+                    </div>
                     <h3 className="mt-2 text-base font-bold text-gray-900 dark:text-white">
                       {p.name}
                     </h3>
@@ -264,7 +295,7 @@ export default function PricingPlansTab({
                     </p>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       p.is_active
                         ? "bg-success-50 text-success-700 dark:bg-success-950/40 dark:text-success-300"
                         : "bg-gray-100 text-gray-500 dark:bg-gray-800"
@@ -294,7 +325,20 @@ export default function PricingPlansTab({
                 )}
               </div>
 
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(p.is_recommended)}
+                  onClick={() => handleToggleRecommended(p)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                    p.is_recommended
+                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                      : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  }`}
+                >
+                  {p.is_recommended ? "★ Đang khuyên dùng" : "☆ Khuyên dùng"}
+                </button>
                 <button
                   type="button"
                   onClick={() => handleToggleActive(p)}
@@ -471,17 +515,36 @@ export default function PricingPlansTab({
                 />
               </label>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-gray-700 dark:text-gray-300">
-                <input
-                  type="checkbox"
-                  checked={form.is_active}
-                  onChange={(e) =>
-                    setForm({ ...form, is_active: e.target.checked })
-                  }
-                  className="h-4 w-4 rounded border-gray-300 text-brand-600"
-                />
-                Mở bán ngay
-              </label>
+              <div className="space-y-2.5">
+                <label className="flex items-center gap-2 text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(e) =>
+                      setForm({ ...form, is_active: e.target.checked })
+                    }
+                    className="h-4 w-4 rounded border-gray-300 text-brand-600"
+                  />
+                  Mở bán ngay
+                </label>
+
+                <label className="flex items-start gap-2 text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={form.is_recommended}
+                    onChange={(e) =>
+                      setForm({ ...form, is_recommended: e.target.checked })
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600"
+                  />
+                  <span>
+                    Gói khuyên dùng{" "}
+                    <span className="font-normal text-gray-500 dark:text-gray-400">
+                      (hiển thị nổi bật; tự động tắt ở các gói khác cùng sản phẩm)
+                    </span>
+                  </span>
+                </label>
+              </div>
 
               <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
                 <button

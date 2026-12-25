@@ -21,10 +21,11 @@ export default function RefundPolicyPage() {
         <>
           <p>
             Mỗi phần mềm trên <strong>{siteName}</strong> đều cung cấp thời gian
-            dùng thử miễn phí 5 ngày để khách hàng kiểm tra độ tương thích và hiệu
-            quả thực tế trên thiết bị của mình trước khi thanh toán. Nhằm đảm bảo
-            quyền lợi minh bạch, chúng tôi áp dụng chính sách hoàn tiền rõ ràng
-            như sau:
+            dùng thử miễn phí <strong>5 ngày</strong> (ứng dụng Windows) hoặc{" "}
+            <strong>30 ngày</strong> (ứng dụng Android) để khách hàng kiểm tra độ
+            tương thích và hiệu quả thực tế trên thiết bị của mình trước khi thanh
+            toán. Nhằm đảm bảo quyền lợi minh bạch, chúng tôi áp dụng chính sách
+            hoàn tiền rõ ràng như sau:
           </p>
 
           <section className="space-y-2">
