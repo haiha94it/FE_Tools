@@ -93,7 +93,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Xem bản đồ quy hoạch trên nền vệ tinh",
         caption:
           "Xem bản đồ quy hoạch Đà Nẵng phủ trực tiếp lên ảnh vệ tinh, kèm thanh tìm kiếm và các nút tiện ích gọn gàng bên phải.",
-        image: "/images/guides/quy-hoach/step-1.webp",
+        image: "/images/guides/quy-hoach/step-1.webp?v=2",
         alt: "Màn hình bản đồ quy hoạch Đà Nẵng trên ứng dụng Quy Hoạch",
       },
       {
@@ -101,7 +101,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Chạm xem chi tiết từng thửa đất",
         caption:
           "Chạm vào thửa đất để xem số tờ, số thửa, diện tích, loại đất, địa chỉ cũ và mới sau sáp nhập, tọa độ Sổ đỏ (VN-2000), kích thước cạnh và xuất Phiếu A4.",
-        image: "/images/guides/quy-hoach/step-2.webp",
+        image: "/images/guides/quy-hoach/step-2.webp?v=2",
         alt: "Thẻ thông tin chi tiết thửa đất trên ứng dụng Quy Hoạch",
       },
       {
@@ -109,7 +109,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Tìm kiếm theo số tờ, số thửa & phường xã",
         caption:
           "Nhập số tờ, số thửa hoặc tên phường để lọc nhanh danh sách phù hợp, hiển thị song song địa chỉ cũ và tên phường mới sau sáp nhập.",
-        image: "/images/guides/quy-hoach/step-3.webp",
+        image: "/images/guides/quy-hoach/step-3.webp?v=2",
         alt: "Kết quả tìm kiếm theo tên phường Hòa Minh trên ứng dụng Quy Hoạch",
       },
       {
@@ -117,7 +117,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Tra cứu theo tọa độ Sổ đỏ (VN-2000)",
         caption:
           "Nhập cặp tọa độ từ Sổ đỏ, dán nhiều đỉnh góc ranh hoặc liên kết Google Maps để định vị và kiểm tra quy hoạch nhanh chóng.",
-        image: "/images/guides/quy-hoach/step-4.webp",
+        image: "/images/guides/quy-hoach/step-4.webp?v=2",
         alt: "Hộp thoại tra cứu tọa độ Sổ đỏ trên ứng dụng Quy Hoạch",
       },
     ],
