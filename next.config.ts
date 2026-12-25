@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/register", destination: "/signup", permanent: false },
       { source: "/quenmatkhau", destination: "/forgot-password", permanent: false },
+      {
+        source: "/san-pham/clone-app",
+        destination: "/san-pham/copy-app",
+        permanent: true,
+      },
     ];
   },
 

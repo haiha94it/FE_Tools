@@ -1,6 +1,6 @@
 /** Định nghĩa kiểu dữ liệu Storefront đa sản phẩm, cấu hình pháp lý & Quản trị bản quyền. */
 
-export type ProductPlatform = "WINDOWS" | "ANDROID" | "CROSS" | string;
+export type ProductPlatform = "windows" | "android" | "cross_platform" | string;
 
 export interface LegalInfo {
   legal_entity_name?: string;
@@ -80,7 +80,7 @@ export interface AdminProduct {
   supported_os_text: string;
   order_prefix: string;
   default_trial_days: number;
-  offline_grace_days: number;
+  offline_grace_days?: number;
   is_active: boolean;
   show_on_storefront: boolean;
   sort_order: number;

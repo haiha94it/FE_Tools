@@ -70,7 +70,7 @@ function appBadgeClass(productCode?: string, productId?: number): string {
   if (code === "ggmaps") {
     return "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60";
   }
-  if (code === "clone_app") {
+  if (code === "clone_app" || code === "copy_app") {
     return "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60";
   }
   if (code === "quyhoach") {
@@ -190,11 +190,18 @@ export default function CustomersTab({
     plan_id: number | null;
     license_type: string;
     duration_days: number;
-  }>({
-    product_id: selectedProductId,
-    plan_id: null,
-    license_type: "TRIAL",
-    duration_days: 5,
+  }>(() => {
+    const initialProduct = products.find((p) => p.id === selectedProductId);
+    const defaultDays =
+      initialProduct && initialProduct.default_trial_days > 0
+        ? initialProduct.default_trial_days
+        : 5;
+    return {
+      product_id: selectedProductId,
+      plan_id: null,
+      license_type: "TRIAL",
+      duration_days: defaultDays,
+    };
   });
 
   const loadData = useCallback(async () => {
@@ -283,6 +290,14 @@ export default function CustomersTab({
     if (!issueProfile) return [];
     return allPlans.filter((p) => p.product === issueProfile.product_id);
   }, [allPlans, issueProfile]);
+
+  const issueProductTrialDays = useMemo(() => {
+    if (!issueProfile) return null;
+    const matched = products.find((item) => item.id === issueProfile.product_id);
+    return matched && matched.default_trial_days > 0
+      ? matched.default_trial_days
+      : null;
+  }, [products, issueProfile]);
 
   const openEdit = (p: AdminCustomerProfile) => {
     setEditing(p);
@@ -374,11 +389,16 @@ export default function CustomersTab({
         duration_days: firstPlan.duration_days,
       });
     } else {
+      const matchedProduct = products.find((item) => item.id === p.product_id);
+      const trialDays =
+        matchedProduct && matchedProduct.default_trial_days > 0
+          ? matchedProduct.default_trial_days
+          : 5;
       setIssueForm({
         product_id: p.product_id,
         plan_id: null,
         license_type: "TRIAL",
-        duration_days: 5,
+        duration_days: trialDays,
       });
     }
   };
@@ -1143,7 +1163,7 @@ export default function CustomersTab({
                       ...f,
                       plan_id: null,
                       license_type: "TRIAL",
-                      duration_days: 5,
+                      duration_days: issueProductTrialDays ?? f.duration_days,
                     }));
                   } else {
                     const p = issueModalPlans.find(
@@ -1161,7 +1181,11 @@ export default function CustomersTab({
                 }}
                 className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               >
-                <option value="TRIAL">Dùng thử (TRIAL — 5 ngày)</option>
+                <option value="TRIAL">
+                  {issueProductTrialDays
+                    ? `Dùng thử (TRIAL — ${issueProductTrialDays} ngày)`
+                    : "Dùng thử (TRIAL)"}
+                </option>
                 {issueModalPlans.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.duration_days} ngày —{" "}

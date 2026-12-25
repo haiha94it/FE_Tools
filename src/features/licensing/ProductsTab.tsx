@@ -16,38 +16,113 @@ interface ProductsTabProps {
 }
 
 interface ProductFormState {
-  code: string;
-  slug: string;
   name: string;
   tagline: string;
   description: string;
   legal_disclaimer: string;
   platform: ProductPlatform;
   supported_os_text: string;
-  order_prefix: string;
   default_trial_days: number;
-  offline_grace_days: number;
   is_active: boolean;
   show_on_storefront: boolean;
   sort_order: number;
 }
 
+const PLATFORM_OPTIONS: Array<{ value: ProductPlatform; label: string }> = [
+  { value: "windows", label: "Máy tính Windows" },
+  { value: "android", label: "Điện thoại Android" },
+  { value: "cross_platform", label: "Đa nền tảng" },
+];
+
 const EMPTY_FORM: ProductFormState = {
-  code: "",
-  slug: "",
   name: "",
   tagline: "",
   description: "",
   legal_disclaimer: "",
-  platform: "WINDOWS",
+  platform: "windows",
   supported_os_text: "Máy tính Windows",
-  order_prefix: "ORD",
   default_trial_days: 5,
-  offline_grace_days: 7,
   is_active: true,
   show_on_storefront: true,
   sort_order: 1,
 };
+
+/** Chuẩn hóa giá trị nền tảng về đúng choices viết thường của BE. */
+function normalizePlatform(raw?: string | null): ProductPlatform {
+  const lower = (raw || "").trim().toLowerCase();
+  if (lower === "android") return "android";
+  if (lower === "cross_platform" || lower === "cross") return "cross_platform";
+  return "windows";
+}
+
+/** Nhãn tiếng Việt tương ứng cho nền tảng sản phẩm. */
+function getPlatformLabel(raw?: string | null): string {
+  const normalized = normalizePlatform(raw);
+  if (normalized === "android") return "Điện thoại Android";
+  if (normalized === "cross_platform") return "Đa nền tảng";
+  return "Máy tính Windows";
+}
+
+/** Bỏ dấu tiếng Việt và chuyển sang chữ thường ASCII. */
+function toAsciiLower(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .toLowerCase();
+}
+
+/** Tự động sinh âm thầm code (snake_case), slug (kebab-case) và order_prefix (2 ký tự hoa) khi tạo sản phẩm mới. */
+function generateProductIdentifiers(
+  name: string,
+  existingProducts: AdminProduct[],
+): { code: string; slug: string; order_prefix: string } {
+  const ascii = toAsciiLower(name)
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .trim();
+  const words = ascii.split(/\s+/).filter(Boolean);
+
+  const baseCode = (words.join("_") || "san_pham").slice(0, 44);
+  const baseSlug = (words.join("-") || "san-pham").slice(0, 58);
+
+  const existingCodes = new Set(
+    existingProducts.map((p) => (p.code || "").trim().toLowerCase()),
+  );
+  const existingSlugs = new Set(
+    existingProducts.map((p) => (p.slug || "").trim().toLowerCase()),
+  );
+
+  let code = baseCode;
+  let codeIndex = 2;
+  while (existingCodes.has(code)) {
+    code = `${baseCode}_${codeIndex}`;
+    codeIndex += 1;
+  }
+
+  let slug = baseSlug;
+  let slugIndex = 2;
+  while (existingSlugs.has(slug)) {
+    slug = `${baseSlug}-${slugIndex}`;
+    slugIndex += 1;
+  }
+
+  let rawPrefix = "";
+  if (words.length >= 2) {
+    rawPrefix = `${words[0][0] || ""}${words[1][0] || ""}`;
+  } else if (words.length === 1) {
+    rawPrefix = words[0].slice(0, 2);
+  }
+  const cleanedPrefix = rawPrefix.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const order_prefix =
+    cleanedPrefix.length >= 2
+      ? cleanedPrefix.slice(0, 2)
+      : cleanedPrefix.length === 1
+        ? `${cleanedPrefix}P`
+        : "SP";
+
+  return { code, slug, order_prefix };
+}
 
 function getErrorText(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
@@ -78,19 +153,17 @@ export default function ProductsTab({
   };
 
   const openEdit = (item: AdminProduct) => {
+    const normalizedPlatform = normalizePlatform(item.platform);
     setEditing(item);
     setForm({
-      code: item.code || "",
-      slug: item.slug || "",
       name: item.name || "",
       tagline: item.tagline || "",
       description: item.description || "",
       legal_disclaimer: item.legal_disclaimer || "",
-      platform: item.platform || "WINDOWS",
-      supported_os_text: item.supported_os_text || "",
-      order_prefix: item.order_prefix || "ORD",
+      platform: normalizedPlatform,
+      supported_os_text:
+        item.supported_os_text || getPlatformLabel(normalizedPlatform),
       default_trial_days: item.default_trial_days ?? 5,
-      offline_grace_days: item.offline_grace_days ?? 7,
       is_active: item.is_active ?? true,
       show_on_storefront: item.show_on_storefront ?? true,
       sort_order: item.sort_order ?? 1,
@@ -102,26 +175,29 @@ export default function ProductsTab({
     e.preventDefault();
     setSaving(true);
     try {
-      const payload: Partial<AdminProduct> = {
-        ...form,
-        code: form.code.trim().toUpperCase(),
-        slug: form.slug.trim().toLowerCase(),
+      const commonPayload: Partial<AdminProduct> = {
         name: form.name.trim(),
         tagline: form.tagline.trim(),
         description: form.description.trim(),
         legal_disclaimer: form.legal_disclaimer.trim(),
+        platform: normalizePlatform(form.platform),
         supported_os_text: form.supported_os_text.trim(),
-        order_prefix: form.order_prefix.trim().toUpperCase(),
         default_trial_days: Number(form.default_trial_days) || 0,
-        offline_grace_days: Number(form.offline_grace_days) || 0,
+        is_active: form.is_active,
+        show_on_storefront: form.show_on_storefront,
         sort_order: Number(form.sort_order) || 1,
       };
       if (editing) {
-        await updateAdminProduct(editing.id, payload);
-        onNotify(`Đã cập nhật sản phẩm "${payload.name}".`);
+        // Giữ nguyên code, slug, order_prefix hiện có — không gửi lên khi PATCH
+        await updateAdminProduct(editing.id, commonPayload);
+        onNotify(`Đã cập nhật sản phẩm "${commonPayload.name}".`);
       } else {
-        await createAdminProduct(payload);
-        onNotify(`Đã tạo sản phẩm "${payload.name}".`);
+        const generated = generateProductIdentifiers(form.name, products);
+        await createAdminProduct({
+          ...commonPayload,
+          ...generated,
+        });
+        onNotify(`Đã tạo sản phẩm "${commonPayload.name}".`);
       }
       setModalOpen(false);
       await onProductsChanged();
@@ -133,7 +209,7 @@ export default function ProductsTab({
   };
 
   const handleDelete = async (item: AdminProduct) => {
-    if (!confirm(`Xác nhận xóa sản phẩm "${item.name}" (${item.code})?`)) return;
+    if (!confirm(`Xác nhận xóa sản phẩm "${item.name}"?`)) return;
     try {
       await deleteAdminProduct(item.id);
       onNotify(`Đã xóa sản phẩm "${item.name}".`);
@@ -151,7 +227,7 @@ export default function ProductsTab({
             Danh mục sản phẩm ({products.length})
           </h2>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            Quản lý từng phần mềm, đường dẫn tải ngắn (/dl/slug), thời gian dùng thử và hiển thị storefront.
+            Quản lý từng phần mềm, đường dẫn tải ngắn (/dl/slug), thời gian dùng thử và hiển thị trên trang giới thiệu công khai.
           </p>
         </div>
         <button
@@ -168,10 +244,10 @@ export default function ProductsTab({
           <thead className="border-b border-gray-100 bg-gray-50/70 text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-950/30 dark:text-gray-400">
             <tr>
               <th className="px-4 py-3">Sản phẩm</th>
-              <th className="px-4 py-3">Code / Slug</th>
+              <th className="px-4 py-3">Đường dẫn tải</th>
               <th className="px-4 py-3">Nền tảng</th>
               <th className="px-4 py-3">Tiền tố đơn</th>
-              <th className="px-4 py-3">Dùng thử / Grace</th>
+              <th className="px-4 py-3">Dùng thử</th>
               <th className="px-4 py-3">Hiển thị</th>
               <th className="px-4 py-3 text-right">Thao tác</th>
             </tr>
@@ -207,14 +283,14 @@ export default function ProductsTab({
                   </td>
                   <td className="px-4 py-3 text-xs">
                     <span className="rounded-md bg-gray-100 px-2 py-0.5 font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                      {item.platform}
+                      {getPlatformLabel(item.platform)}
                     </span>
                   </td>
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-gray-700 dark:text-gray-300">
                     {item.order_prefix}
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                    {item.default_trial_days} ngày / {item.offline_grace_days} ngày
+                    {item.default_trial_days} ngày
                   </td>
                   <td className="px-4 py-3 text-xs">
                     <div className="flex flex-wrap gap-1.5">
@@ -225,11 +301,11 @@ export default function ProductsTab({
                             : "bg-gray-100 text-gray-500 dark:bg-gray-800"
                         }`}
                       >
-                        {item.is_active ? "Active" : "Tắt"}
+                        {item.is_active ? "Đang hoạt động" : "Tạm tắt"}
                       </span>
                       {item.show_on_storefront && (
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                          Storefront
+                          Trang giới thiệu công khai
                         </span>
                       )}
                     </div>
@@ -296,92 +372,32 @@ export default function ProductsTab({
 
                   <label className="block text-xs">
                     <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Mã nội bộ (Code) *
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={form.code}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          code: e.target.value.toUpperCase().replace(/\s+/g, "_"),
-                        })
-                      }
-                      placeholder="VD: GGMAPS"
-                      className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-sm uppercase dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <label className="block text-xs">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Slug URL *
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={form.slug}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          slug: e.target.value.toLowerCase().replace(/\s+/g, "-"),
-                        })
-                      }
-                      placeholder="vd: ggmaps"
-                      className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                    />
-                  </label>
-
-                  <label className="block text-xs">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
                       Nền tảng *
                     </span>
                     <select
                       value={form.platform}
                       onChange={(e) => {
-                        const platform = e.target.value as ProductPlatform;
+                        const platform = normalizePlatform(e.target.value);
                         setForm({
                           ...form,
                           platform,
-                          supported_os_text:
-                            platform === "ANDROID"
-                              ? "Điện thoại Android"
-                              : "Máy tính Windows",
+                          supported_os_text: getPlatformLabel(platform),
                         });
                       }}
                       className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
                     >
-                      <option value="WINDOWS">WINDOWS</option>
-                      <option value="ANDROID">ANDROID</option>
-                      <option value="CROSS">CROSS</option>
+                      {PLATFORM_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
-                  </label>
-
-                  <label className="block text-xs">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Tiền tố mã đơn *
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={form.order_prefix}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          order_prefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""),
-                        })
-                      }
-                      placeholder="VD: GM, CA, QH"
-                      className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-sm uppercase dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                    />
                   </label>
                 </div>
 
                 <label className="block text-xs">
                   <span className="font-semibold text-gray-700 dark:text-gray-300">
-                    Tagline (dòng mô tả ngắn)
+                    Câu giới thiệu ngắn
                   </span>
                   <input
                     type="text"
@@ -419,7 +435,7 @@ export default function ProductsTab({
                   />
                 </label>
 
-                <div className="grid gap-4 sm:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <label className="block text-xs sm:col-span-2">
                     <span className="font-semibold text-gray-700 dark:text-gray-300">
                       Thiết bị hỗ trợ hiển thị
@@ -447,24 +463,6 @@ export default function ProductsTab({
                         setForm({
                           ...form,
                           default_trial_days: Number(e.target.value) || 0,
-                        })
-                      }
-                      className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                    />
-                  </label>
-
-                  <label className="block text-xs">
-                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                      Offline grace (ngày)
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={form.offline_grace_days}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          offline_grace_days: Number(e.target.value) || 0,
                         })
                       }
                       className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
@@ -515,7 +513,7 @@ export default function ProductsTab({
                       }
                       className="h-4 w-4 rounded border-gray-300 text-brand-600"
                     />
-                    Hiển thị trên Storefront
+                    Hiển thị trên Trang giới thiệu công khai
                   </label>
                 </div>
               </div>

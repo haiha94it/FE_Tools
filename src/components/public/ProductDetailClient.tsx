@@ -161,7 +161,7 @@ export default function ProductDetailClient({
               <div className="mt-5 space-y-2.5">
                 {release ? (
                   <a
-                    href={`/dl/${product.slug}`}
+                    href={release.download_url || `/dl/${product.slug}`}
                     className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10b981] focus-visible:ring-offset-2"
                   >
                     Tải về sử dụng

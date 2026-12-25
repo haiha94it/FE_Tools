@@ -122,8 +122,8 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
       },
     ],
   },
-  "clone-app": {
-    slug: "clone-app",
+  "copy-app": {
+    slug: "copy-app",
     frame: "mobile",
     displayName: "Copy App",
     everydayTagline:
@@ -173,8 +173,16 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
   },
 };
 
-/** Lấy cấu hình hướng dẫn ảnh theo slug sản phẩm (không phân biệt hoa thường). */
+const PRODUCT_GUIDE_ALIASES: Record<string, string> = {
+  "clone-app": "copy-app",
+  clone_app: "copy-app",
+  copy_app: "copy-app",
+};
+
+/** Lấy cấu hình hướng dẫn ảnh theo slug sản phẩm (hỗ trợ bí danh clone-app -> copy-app). */
 export function getProductGuide(slug?: string | null): ProductGuideConfig | null {
   if (!slug) return null;
-  return PRODUCT_GUIDES[slug.trim().toLowerCase()] ?? null;
+  const normalized = slug.trim().toLowerCase();
+  const canonicalSlug = PRODUCT_GUIDE_ALIASES[normalized] ?? normalized;
+  return PRODUCT_GUIDES[canonicalSlug] ?? null;
 }

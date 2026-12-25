@@ -198,11 +198,11 @@ function AndroidDualPhoneMedia({
 function HeroVisualCollage() {
   const ggmapsGuide = getProductGuide("ggmaps");
   const quyHoachGuide = getProductGuide("quy-hoach");
-  const cloneAppGuide = getProductGuide("clone-app");
+  const copyAppGuide = getProductGuide("copy-app");
 
   const desktopShot = ggmapsGuide?.steps[1] ?? ggmapsGuide?.steps[0];
   const quyHoachShot = quyHoachGuide?.steps[0];
-  const cloneAppShot = cloneAppGuide?.steps[0];
+  const copyAppShot = copyAppGuide?.steps[0];
 
   return (
     <div className="relative mx-auto w-full max-w-xl lg:max-w-none">
@@ -239,7 +239,7 @@ function HeroVisualCollage() {
         )}
 
         {/* Hai thẻ xem trước thật của Quy Hoạch và Copy App trên Android */}
-        {(quyHoachShot || cloneAppShot) && (
+        {(quyHoachShot || copyAppShot) && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
             {quyHoachShot && (
               <Link
@@ -272,16 +272,16 @@ function HeroVisualCollage() {
               </Link>
             )}
 
-            {cloneAppShot && (
+            {copyAppShot && (
               <Link
-                href="/san-pham/clone-app"
+                href="/san-pham/copy-app"
                 className="group flex items-center gap-3 rounded-2xl border border-emerald-100 bg-[#f0fdf4] p-2.5 transition-colors hover:border-[#10b981] sm:p-3"
               >
                 <div className="w-14 shrink-0 rounded-[14px] border-[3px] border-slate-800 bg-slate-900 p-0.5 sm:w-16">
                   <div className="relative aspect-[9/20] w-full overflow-hidden rounded-[10px] bg-slate-950">
                     <Image
-                      src={cloneAppShot.image}
-                      alt={cloneAppShot.alt}
+                      src={copyAppShot.image}
+                      alt={copyAppShot.alt}
                       fill
                       unoptimized
                       sizes="72px"
@@ -604,7 +604,7 @@ export default function StorefrontHome({
                         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                           {release ? (
                             <a
-                              href={`/dl/${product.slug}`}
+                              href={release.download_url || `/dl/${product.slug}`}
                               className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10b981] focus-visible:ring-offset-2"
                             >
                               Tải về sử dụng

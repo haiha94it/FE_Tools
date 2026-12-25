@@ -22,13 +22,46 @@ interface ReleasesUploadTabProps {
   onNotify: (msg: string) => void;
 }
 
-function detectArtifactKind(filename: string): string {
+type ReleasePlatform = "windows" | "android";
+type ReleaseArtifactKind =
+  | "installer_rar"
+  | "ota_zip"
+  | "installer_exe"
+  | "installer_apk";
+
+function normalizeReleasePlatform(raw?: string | null): ReleasePlatform {
+  return (raw || "").trim().toLowerCase() === "android" ? "android" : "windows";
+}
+
+function detectArtifactKind(filename: string): ReleaseArtifactKind {
   const lower = filename.toLowerCase();
-  if (lower.endsWith(".apk")) return "APK";
-  if (lower.endsWith(".rar")) return "INSTALLER_RAR";
-  if (lower.endsWith(".exe")) return "INSTALLER_EXE";
-  if (lower.endsWith(".zip")) return "OTA_ZIP";
-  return "INSTALLER_RAR";
+  if (lower.endsWith(".apk")) return "installer_apk";
+  if (lower.endsWith(".rar")) return "installer_rar";
+  if (lower.endsWith(".exe")) return "installer_exe";
+  if (lower.endsWith(".zip")) return "ota_zip";
+  return "installer_rar";
+}
+
+function getArtifactKindLabel(
+  kind?: string | null,
+  platform?: string | null,
+): string {
+  switch ((kind || "").trim().toLowerCase()) {
+    case "installer_rar":
+      return "Bộ cài nén (.rar)";
+    case "ota_zip":
+      return "Gói cập nhật (.zip)";
+    case "installer_exe":
+      return "Bộ cài Windows (.exe)";
+    case "installer_apk":
+      return "Bộ cài Android (.apk)";
+    default: {
+      const normalizedPlatform = (platform || "").trim().toLowerCase();
+      if (normalizedPlatform === "android") return "Điện thoại Android";
+      if (normalizedPlatform === "windows") return "Máy tính Windows";
+      return "Bộ cài ứng dụng";
+    }
+  }
 }
 
 function detectVersionFromFilename(filename: string, fallback = "1.0.0"): string {
@@ -61,10 +94,11 @@ export default function ReleasesUploadTab({
   const initialProduct = selectedProductId
     ? products.find((p) => p.id === selectedProductId)
     : products[0];
-  const [platform, setPlatform] = useState<string>(
-    initialProduct?.platform || "WINDOWS",
+  const [platform, setPlatform] = useState<ReleasePlatform>(
+    normalizeReleasePlatform(initialProduct?.platform),
   );
-  const [artifactKind, setArtifactKind] = useState<string>("INSTALLER_RAR");
+  const [artifactKind, setArtifactKind] =
+    useState<ReleaseArtifactKind>("installer_rar");
   const [version, setVersion] = useState<string>("1.0.0");
   const [updatePolicy, setUpdatePolicy] = useState<
     "OPTIONAL" | "RECOMMENDED" | "MANDATORY"
@@ -95,10 +129,12 @@ export default function ReleasesUploadTab({
     if (selectedProductId) {
       setTargetProductId(selectedProductId);
       const found = products.find((p) => p.id === selectedProductId);
-      if (found?.platform) setPlatform(found.platform);
+      if (found?.platform) setPlatform(normalizeReleasePlatform(found.platform));
     } else if (!targetProductId && products.length > 0) {
       setTargetProductId(products[0].id);
-      if (products[0].platform) setPlatform(products[0].platform);
+      if (products[0].platform) {
+        setPlatform(normalizeReleasePlatform(products[0].platform));
+      }
     }
   }
 
@@ -149,7 +185,15 @@ export default function ReleasesUploadTab({
     if (!file) return;
     const kind = detectArtifactKind(file.name);
     setArtifactKind(kind);
-    if (kind === "APK") setPlatform("ANDROID");
+    if (kind === "installer_apk") {
+      setPlatform("android");
+    } else if (
+      kind === "installer_rar" ||
+      kind === "installer_exe" ||
+      kind === "ota_zip"
+    ) {
+      setPlatform("windows");
+    }
     setVersion(detectVersionFromFilename(file.name, version || "1.0.0"));
   };
 
@@ -334,7 +378,9 @@ export default function ReleasesUploadTab({
                 const pid = Number(e.target.value);
                 setTargetProductId(pid);
                 const prod = products.find((p) => p.id === pid);
-                if (prod?.platform) setPlatform(prod.platform);
+                if (prod?.platform) {
+                  setPlatform(normalizeReleasePlatform(prod.platform));
+                }
               }}
               className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
             >
@@ -353,11 +399,13 @@ export default function ReleasesUploadTab({
             <select
               value={platform}
               disabled={uploading}
-              onChange={(e) => setPlatform(e.target.value)}
+              onChange={(e) =>
+                setPlatform(normalizeReleasePlatform(e.target.value))
+              }
               className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
             >
-              <option value="WINDOWS">WINDOWS</option>
-              <option value="ANDROID">ANDROID</option>
+              <option value="windows">Máy tính Windows</option>
+              <option value="android">Điện thoại Android</option>
             </select>
           </label>
 
@@ -368,13 +416,15 @@ export default function ReleasesUploadTab({
             <select
               value={artifactKind}
               disabled={uploading}
-              onChange={(e) => setArtifactKind(e.target.value)}
+              onChange={(e) =>
+                setArtifactKind(e.target.value as ReleaseArtifactKind)
+              }
               className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
             >
-              <option value="INSTALLER_RAR">Bộ cài nén (.rar)</option>
-              <option value="OTA_ZIP">Gói cập nhật (.zip)</option>
-              <option value="INSTALLER_EXE">Bộ cài Windows (.exe)</option>
-              <option value="APK">Bộ cài Android (.apk)</option>
+              <option value="installer_rar">Bộ cài nén (.rar)</option>
+              <option value="ota_zip">Gói cập nhật (.zip)</option>
+              <option value="installer_exe">Bộ cài Windows (.exe)</option>
+              <option value="installer_apk">Bộ cài Android (.apk)</option>
             </select>
           </label>
 
@@ -416,7 +466,7 @@ export default function ReleasesUploadTab({
                 Bấm để chọn tệp bộ cài đặt
               </span>
               <span className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Hỗ trợ tệp lớn (VD: GGMaps_v2.0.6.rar, CloneApp.apk, QuyHoach.apk 1.5 GB)
+                Hỗ trợ tệp lớn (VD: GGMaps_v2.0.6.rar, CopyApp.apk, QuyHoach.apk 1.5 GB)
               </span>
             </label>
           ) : (
@@ -487,7 +537,7 @@ export default function ReleasesUploadTab({
 
         <label className="block text-xs">
           <span className="font-semibold text-gray-700 dark:text-gray-300">
-            Ghi chú phiên bản (Release Notes)
+            Ghi chú phiên bản
           </span>
           <textarea
             rows={2}
@@ -549,7 +599,7 @@ export default function ReleasesUploadTab({
             <tr>
               <th className="px-4 py-3">Sản phẩm / Phiên bản</th>
               <th className="px-4 py-3">Loại / Dung lượng</th>
-              <th className="px-4 py-3">Link tải ngắn</th>
+              <th className="px-4 py-3">Đường dẫn tải ngắn</th>
               <th className="px-4 py-3">Trạng thái</th>
               <th className="px-4 py-3">Ngày cập nhật</th>
               <th className="px-4 py-3 text-right">Thao tác</th>
@@ -588,7 +638,7 @@ export default function ReleasesUploadTab({
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-700 dark:text-gray-300">
                       <div className="font-semibold">
-                        {rel.artifact_kind || rel.platform || "APP"}
+                        {getArtifactKindLabel(rel.artifact_kind, rel.platform)}
                       </div>
                       <div className="text-gray-500">
                         {formatFileSizeVi(rel.file_size_bytes)}
@@ -605,7 +655,7 @@ export default function ReleasesUploadTab({
                             onClick={() => copyShortLink(slug)}
                             className="rounded border border-gray-200 px-2 py-0.5 text-[11px] font-semibold text-brand-600 hover:bg-brand-50 dark:border-gray-700"
                           >
-                            {copiedSlug === slug ? "Đã chép" : "Copy"}
+                            {copiedSlug === slug ? "Đã chép" : "Sao chép"}
                           </button>
                         </div>
                       ) : (
