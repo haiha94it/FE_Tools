@@ -237,6 +237,8 @@ export interface AdminAppRelease {
   platform?: ProductPlatform;
   artifact_kind?: string;
   version: string;
+  data_version?: string;
+  is_data_pack?: boolean;
   filename?: string;
   download_url: string;
   release_notes: string;
@@ -255,6 +257,7 @@ export interface ChunkUploadInitPayload {
   platform: string;
   artifact_kind: string;
   version: string;
+  data_version?: string;
   filename: string;
   total_size: number;
   chunk_size: number;

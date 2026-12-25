@@ -185,6 +185,12 @@ export default function ProductDetailClient({
               <p className="mt-3 text-center text-xs text-slate-500">
                 Tải trực tiếp từ máy chủ chính thức, không qua trang trung gian.
               </p>
+
+              {product.slug === "quy-hoach" && (
+                <p className="mt-2.5 rounded-xl border border-emerald-100 bg-[#f0fdf4] px-3 py-2 text-center text-xs leading-5 text-slate-600">
+                  Bộ cài siêu nhẹ (~3,7 MB) cài nhanh trong vài giây. Lần mở đầu tiên, ứng dụng tự tải ngầm dữ liệu bản đồ (gói thửa đất nhẹ tải trước để dùng ngay, lớp màu quy hoạch tải nền tiếp theo).
+                </p>
+              )}
             </div>
           </div>
         </div>
