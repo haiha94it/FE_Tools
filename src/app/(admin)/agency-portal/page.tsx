@@ -169,9 +169,10 @@ function AgencyPortalContent() {
       } else {
         setMsg(res.data?.message || "Bạn chưa đủ điều kiện tải file agency.json.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[AGENCY] Lỗi kiểm tra tải agency.json", err);
-      setMsg(err?.response?.data?.message || "Chưa đủ điều kiện tải file agency.json. Vui lòng nạp ví và cài đặt STK ngân hàng.");
+      const msgText = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setMsg(msgText || "Chưa đủ điều kiện tải file agency.json. Vui lòng nạp ví và cài đặt STK ngân hàng.");
     }
   };
 
@@ -282,7 +283,9 @@ function AgencyPortalContent() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu khởi tạo cổng đại lý khi mở trang
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleCreateTopupCombo = async (comboCode: string) => {
@@ -311,9 +314,10 @@ function AgencyPortalContent() {
       setShowActivateModal(false);
       setActivateForm({ phone_number: "", full_name: "", plan_code: "MONTH_1" });
       await load();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[AGENCY] Kích hoạt bản quyền thất bại", err);
-      setMsg(err?.response?.data?.message || "Kích hoạt thất bại (kiểm tra lại số dư).");
+      const msgText = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setMsg(msgText || "Kích hoạt thất bại (kiểm tra lại số dư).");
     }
   };
 
@@ -326,9 +330,10 @@ function AgencyPortalContent() {
       setMsg(`Đã duyệt đơn hàng ${approvingOrder.order_code} và kích hoạt bản quyền thành công!`);
       setApprovingOrder(null);
       await load();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[AGENCY] Lỗi duyệt đơn hàng", err);
-      setMsg(err?.response?.data?.message || "Duyệt đơn hàng thất bại (vui lòng kiểm tra số dư ví).");
+      const msgText = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setMsg(msgText || "Duyệt đơn hàng thất bại (vui lòng kiểm tra số dư ví).");
     } finally {
       setIsApproving(false);
     }
@@ -343,9 +348,10 @@ function AgencyPortalContent() {
       await api.post(API_AGENCY.REJECT_ORDER(order.id));
       setMsg(`Đã từ chối đơn hàng ${order.order_code}.`);
       await load();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[AGENCY] Lỗi từ chối đơn hàng", err);
-      setMsg(err?.response?.data?.message || "Từ chối đơn hàng thất bại.");
+      const msgText = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setMsg(msgText || "Từ chối đơn hàng thất bại.");
     }
   };
 

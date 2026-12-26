@@ -66,6 +66,7 @@ const AppSidebar: React.FC = () => {
         });
       });
     });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- đồng bộ submenu theo đường dẫn hiện tại
     if (!matched) setOpenSubmenu(null);
   }, [pathname, isActive, navItems, othersItems]);
 

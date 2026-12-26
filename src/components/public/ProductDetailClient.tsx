@@ -151,7 +151,7 @@ export default function ProductDetailClient({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">Cập nhật</dt>
+                  <dt className="text-xs text-slate-500">Ngày cập nhật</dt>
                   <dd className="mt-0.5 font-bold text-slate-900">
                     {formatDateVi(release?.updated_at)}
                   </dd>
@@ -188,7 +188,7 @@ export default function ProductDetailClient({
 
               {product.slug === "quy-hoach" && (
                 <p className="mt-2.5 rounded-xl border border-emerald-100 bg-[#f0fdf4] px-3 py-2 text-center text-xs leading-5 text-slate-600">
-                  Bộ cài siêu nhẹ (~3,7 MB) cài nhanh trong vài giây. Lần mở đầu tiên, ứng dụng tự tải ngầm dữ liệu bản đồ (gói thửa đất nhẹ tải trước để dùng ngay, lớp màu quy hoạch tải nền tiếp theo).
+                  Bộ cài siêu nhẹ ({release?.file_size_bytes && release.file_size_bytes > 0 ? formatFileSizeVi(release.file_size_bytes) : "~3,3 MB"}) cài nhanh trong vài giây. Lần mở đầu tiên, ứng dụng tự tải ngầm dữ liệu bản đồ (gói thửa đất nhẹ tải trước để dùng ngay, lớp màu quy hoạch tải nền tiếp theo).
                 </p>
               )}
             </div>

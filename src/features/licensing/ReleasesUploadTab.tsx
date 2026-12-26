@@ -13,7 +13,16 @@ import type { AdminAppRelease, AdminProduct } from "@/types/storefront";
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const CHUNK_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB / chunk
+const CHUNK_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB / phần
+const MAX_UPLOAD_SIZE_BYTES = 1600 * 1024 * 1024; // 1.600 MB
+const MAX_VERSION_LENGTH = 30;
+const ALLOWED_RELEASE_EXTENSIONS = [
+  ".rar",
+  ".zip",
+  ".exe",
+  ".apk",
+  ".gz",
+] as const;
 
 interface ReleasesUploadTabProps {
   products: AdminProduct[];
@@ -40,15 +49,33 @@ function normalizeReleasePlatform(raw?: string | null): ReleasePlatform {
   return (raw || "").trim().toLowerCase() === "android" ? "android" : "windows";
 }
 
+/** Ánh xạ cứng loại bộ cài sang nền tảng chuẩn để chặn gửi cặp lệch (artifactKind, platform). */
+function platformForArtifactKind(kind: ReleaseArtifactKind): ReleasePlatform {
+  return kind === "installer_apk" ||
+    kind === "data_core" ||
+    kind === "data_tiles"
+    ? "android"
+    : "windows";
+}
+
+/** Chọn loại bộ cài mặc định tương ứng khi chuyển sang sản phẩm thuộc nền tảng khác. */
+function defaultArtifactKindForPlatform(
+  plat: ReleasePlatform,
+): ReleaseArtifactKind {
+  return plat === "android" ? "installer_apk" : "installer_rar";
+}
+
+/** Suy luận loại bộ cài từ tên tệp (không gộp .tar.gz vào gói dữ liệu data_core/data_tiles). */
 function detectArtifactKind(filename: string): ReleaseArtifactKind {
-  const lower = filename.toLowerCase();
-  if (lower.endsWith(".gz") && lower.includes("tile")) return "data_tiles";
-  if (lower.endsWith(".gz") && lower.includes("core")) return "data_core";
-  if (lower.endsWith(".gz")) return "data_core";
+  const lower = filename.trim().toLowerCase();
+  if (lower.endsWith(".gz") && !lower.endsWith(".tar.gz")) {
+    if (lower.includes("tile")) return "data_tiles";
+    return "data_core";
+  }
   if (lower.endsWith(".apk")) return "installer_apk";
   if (lower.endsWith(".rar")) return "installer_rar";
   if (lower.endsWith(".exe")) return "installer_exe";
-  if (lower.endsWith(".zip")) return "ota_zip";
+  if (lower.endsWith(".zip") || lower.endsWith(".tar.gz")) return "ota_zip";
   return "installer_rar";
 }
 
@@ -66,9 +93,9 @@ function getArtifactKindLabel(
     case "installer_apk":
       return "Bộ cài Android (.apk)";
     case "data_core":
-      return "Gói dữ liệu Core (.gz)";
+      return "Gói thửa đất (.gz)";
     case "data_tiles":
-      return "Gói dữ liệu Tiles (.gz)";
+      return "Gói lớp màu (.gz)";
     default: {
       const normalizedPlatform = (platform || "").trim().toLowerCase();
       if (normalizedPlatform === "android") return "Điện thoại Android";
@@ -108,11 +135,11 @@ export default function ReleasesUploadTab({
   const initialProduct = selectedProductId
     ? products.find((p) => p.id === selectedProductId)
     : products[0];
-  const [platform, setPlatform] = useState<ReleasePlatform>(
-    normalizeReleasePlatform(initialProduct?.platform),
+  const initialPlatform = normalizeReleasePlatform(initialProduct?.platform);
+  const [platform, setPlatform] = useState<ReleasePlatform>(initialPlatform);
+  const [artifactKind, setArtifactKind] = useState<ReleaseArtifactKind>(
+    defaultArtifactKindForPlatform(initialPlatform),
   );
-  const [artifactKind, setArtifactKind] =
-    useState<ReleaseArtifactKind>("installer_rar");
   const [version, setVersion] = useState<string>("1.0.0");
   const [dataVersion, setDataVersion] = useState<string>("1");
   const [updatePolicy, setUpdatePolicy] = useState<
@@ -137,18 +164,30 @@ export default function ReleasesUploadTab({
     products,
   });
   if (
-    prevSyncDeps.selectedProductId !== selectedProductId ||
-    prevSyncDeps.products !== products
+    !uploading &&
+    (prevSyncDeps.selectedProductId !== selectedProductId ||
+      prevSyncDeps.products !== products)
   ) {
     setPrevSyncDeps({ selectedProductId, products });
+    const targetExists = products.some((p) => p.id === targetProductId);
     if (selectedProductId) {
       setTargetProductId(selectedProductId);
       const found = products.find((p) => p.id === selectedProductId);
-      if (found?.platform) setPlatform(normalizeReleasePlatform(found.platform));
-    } else if (!targetProductId && products.length > 0) {
+      if (!selectedFile && found?.platform) {
+        const nextPlatform = normalizeReleasePlatform(found.platform);
+        setPlatform(nextPlatform);
+        if (platformForArtifactKind(artifactKind) !== nextPlatform) {
+          setArtifactKind(defaultArtifactKindForPlatform(nextPlatform));
+        }
+      }
+    } else if ((!targetProductId || !targetExists) && products.length > 0) {
       setTargetProductId(products[0].id);
-      if (products[0].platform) {
-        setPlatform(normalizeReleasePlatform(products[0].platform));
+      if (!selectedFile && products[0].platform) {
+        const nextPlatform = normalizeReleasePlatform(products[0].platform);
+        setPlatform(nextPlatform);
+        if (platformForArtifactKind(artifactKind) !== nextPlatform) {
+          setArtifactKind(defaultArtifactKindForPlatform(nextPlatform));
+        }
       }
     }
   }
@@ -196,30 +235,21 @@ export default function ReleasesUploadTab({
   }, [selectedProductId, onNotify, refreshSignal]);
 
   const handleSelectFile = (file: File | null) => {
+    if (uploading) return;
     setSelectedFile(file);
     if (!file) return;
     const kind = detectArtifactKind(file.name);
     setArtifactKind(kind);
-    if (
-      kind === "installer_apk" ||
-      kind === "data_core" ||
-      kind === "data_tiles"
-    ) {
-      setPlatform("android");
-    } else if (
-      kind === "installer_rar" ||
-      kind === "installer_exe" ||
-      kind === "ota_zip"
-    ) {
-      setPlatform("windows");
-    }
-    if (kind === "data_core" || kind === "data_tiles") {
+    setPlatform(platformForArtifactKind(kind));
+    if (isDataPackKind(kind)) {
       const m = file.name.match(/_v(\d+)/i);
-      const dv = m ? m[1] : dataVersion || "1";
+      const dv = m ? m[1] : "1";
       setDataVersion(dv);
       setVersion(`data-v${dv}`);
     } else {
-      setVersion(detectVersionFromFilename(file.name, version || "1.0.0"));
+      const fallbackVer =
+        version && !version.startsWith("data-v") ? version : "1.0.0";
+      setVersion(detectVersionFromFilename(file.name, fallbackVer));
     }
   };
 
@@ -237,9 +267,74 @@ export default function ReleasesUploadTab({
       alert("Vui lòng chọn sản phẩm cần phát hành.");
       return;
     }
-    if (!version.trim()) {
+    const lowerFilename = selectedFile.name.trim().toLowerCase();
+    const hasValidExt = ALLOWED_RELEASE_EXTENSIONS.some(
+      (ext) => lowerFilename.length > ext.length && lowerFilename.endsWith(ext),
+    );
+    if (!hasValidExt) {
+      alert(
+        "Định dạng tệp không hợp lệ. Chỉ chấp nhận tệp .rar, .zip, .exe, .apk hoặc .gz.",
+      );
+      return;
+    }
+    if (isDataPackKind(artifactKind)) {
+      if (lowerFilename.endsWith(".tar.gz")) {
+        alert(
+          "Gói dữ liệu chỉ chấp nhận tệp nén đơn .gz (ví dụ: .db.gz), không chấp nhận .tar.gz.",
+        );
+        return;
+      }
+      if (!lowerFilename.endsWith(".gz")) {
+        alert("Gói thửa đất và Gói lớp màu bắt buộc phải có định dạng .gz.");
+        return;
+      }
+    } else if (
+      (artifactKind === "installer_rar" && !lowerFilename.endsWith(".rar")) ||
+      (artifactKind === "installer_exe" && !lowerFilename.endsWith(".exe")) ||
+      (artifactKind === "installer_apk" && !lowerFilename.endsWith(".apk")) ||
+      (artifactKind === "ota_zip" &&
+        !lowerFilename.endsWith(".zip") &&
+        !lowerFilename.endsWith(".tar.gz"))
+    ) {
+      alert(
+        "Định dạng tệp đã chọn không khớp với Loại bộ cài. Vui lòng kiểm tra lại.",
+      );
+      return;
+    }
+    if (selectedFile.size <= 0) {
+      alert("Dung lượng tệp phải lớn hơn 0 byte.");
+      return;
+    }
+    if (selectedFile.size > MAX_UPLOAD_SIZE_BYTES) {
+      alert("Dung lượng tệp vượt quá giới hạn cho phép (1.600 MB).");
+      return;
+    }
+    const cleanVersion = version.trim();
+    if (!cleanVersion) {
       alert("Vui lòng nhập số phiên bản.");
       return;
+    }
+    if (cleanVersion.length > MAX_VERSION_LENGTH) {
+      alert(`Số phiên bản không được vượt quá ${MAX_VERSION_LENGTH} ký tự.`);
+      return;
+    }
+    const cleanDataVersion = dataVersion.trim();
+    if (isDataPackKind(artifactKind)) {
+      if (!cleanDataVersion) {
+        alert("Vui lòng nhập phiên bản dữ liệu.");
+        return;
+      }
+      if (cleanDataVersion.length > MAX_VERSION_LENGTH) {
+        alert(
+          `Phiên bản dữ liệu không được vượt quá ${MAX_VERSION_LENGTH} ký tự.`,
+        );
+        return;
+      }
+    }
+
+    const syncedPlatform = platformForArtifactKind(artifactKind);
+    if (platform !== syncedPlatform) {
+      setPlatform(syncedPlatform);
     }
 
     const controller = new AbortController();
@@ -253,11 +348,11 @@ export default function ReleasesUploadTab({
     try {
       const initRes = await initReleaseChunkUpload({
         product_id: targetProductId,
-        platform,
+        platform: syncedPlatform,
         artifact_kind: artifactKind,
-        version: version.trim(),
+        version: cleanVersion,
         data_version: isDataPackKind(artifactKind)
-          ? dataVersion.trim() || version.trim()
+          ? cleanDataVersion || cleanVersion
           : undefined,
         filename: selectedFile.name,
         total_size: selectedFile.size,
@@ -322,6 +417,7 @@ export default function ReleasesUploadTab({
       );
       setSelectedFile(null);
       setReleaseNotes("");
+      setDataVersion("1");
       await loadReleases();
     } catch (err) {
       if (controller.signal.aborted) {
@@ -388,10 +484,10 @@ export default function ReleasesUploadTab({
       >
         <div>
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-            Phát hành bộ cài đặt (Hỗ trợ file lớn đến 1.5 GB+)
+            Phát hành bộ cài đặt (Hỗ trợ tệp lớn đến 1,5 GB+)
           </h2>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Tự động chia nhỏ mỗi phần 8 MB khi tải lên (hỗ trợ .rar, .zip, .exe, .apk và gói dữ liệu .gz) để tránh lỗi timeout với bộ cài dung lượng lớn.
+            Tự động chia nhỏ mỗi phần 8 MB khi tải lên (hỗ trợ .rar, .zip, .exe, .apk và gói dữ liệu .gz) để tránh lỗi quá thời gian chờ với bộ cài dung lượng lớn.
           </p>
         </div>
 
@@ -404,18 +500,25 @@ export default function ReleasesUploadTab({
               value={targetProductId}
               disabled={uploading}
               onChange={(e) => {
+                if (uploading) return;
                 const pid = Number(e.target.value);
                 setTargetProductId(pid);
                 const prod = products.find((p) => p.id === pid);
-                if (prod?.platform) {
-                  setPlatform(normalizeReleasePlatform(prod.platform));
+                if (!selectedFile && prod?.platform) {
+                  const nextPlatform = normalizeReleasePlatform(prod.platform);
+                  setPlatform(nextPlatform);
+                  if (platformForArtifactKind(artifactKind) !== nextPlatform) {
+                    setArtifactKind(
+                      defaultArtifactKindForPlatform(nextPlatform),
+                    );
+                  }
                 }
               }}
               className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
             >
               {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.code})
+                <option key={p.id} value={p.id} title={p.code}>
+                  {p.name}
                 </option>
               ))}
             </select>
@@ -427,11 +530,9 @@ export default function ReleasesUploadTab({
             </span>
             <select
               value={platform}
-              disabled={uploading}
-              onChange={(e) =>
-                setPlatform(normalizeReleasePlatform(e.target.value))
-              }
-              className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+              disabled
+              title="Tự động đồng bộ theo loại bộ cài"
+              className="mt-1 w-full cursor-not-allowed rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
             >
               <option value="windows">Máy tính Windows</option>
               <option value="android">Điện thoại Android</option>
@@ -445,17 +546,20 @@ export default function ReleasesUploadTab({
             <select
               value={artifactKind}
               disabled={uploading}
-              onChange={(e) =>
-                setArtifactKind(e.target.value as ReleaseArtifactKind)
-              }
+              onChange={(e) => {
+                if (uploading) return;
+                const nextKind = e.target.value as ReleaseArtifactKind;
+                setArtifactKind(nextKind);
+                setPlatform(platformForArtifactKind(nextKind));
+              }}
               className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
             >
               <option value="installer_rar">Bộ cài nén (.rar)</option>
               <option value="ota_zip">Gói cập nhật (.zip)</option>
               <option value="installer_exe">Bộ cài Windows (.exe)</option>
               <option value="installer_apk">Bộ cài Android (.apk)</option>
-              <option value="data_core">Gói dữ liệu Core (.gz — chỉ tải trong app)</option>
-              <option value="data_tiles">Gói dữ liệu Tiles (.gz — chỉ tải trong app)</option>
+              <option value="data_core">Gói thửa đất (.gz — chỉ tải trong ứng dụng)</option>
+              <option value="data_tiles">Gói lớp màu (.gz — chỉ tải trong ứng dụng)</option>
             </select>
           </label>
 
@@ -466,22 +570,27 @@ export default function ReleasesUploadTab({
             <input
               type="text"
               required
+              maxLength={MAX_VERSION_LENGTH}
               disabled={uploading}
               value={version}
               onChange={(e) => setVersion(e.target.value)}
-              placeholder={isDataPackKind(artifactKind) ? "VD: data-v1" : "VD: 2.0.7"}
+              placeholder={isDataPackKind(artifactKind) ? "VD: data-v1" : "VD: 2.0.10"}
               className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
             />
           </label>
 
           {isDataPackKind(artifactKind) && (
             <label className="block text-xs sm:col-span-2 lg:col-span-4">
-              <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                Phiên bản dữ liệu (data_version) *
+              <span
+                className="font-semibold text-emerald-700 dark:text-emerald-300"
+                title="data_version"
+              >
+                Phiên bản dữ liệu *
               </span>
               <input
                 type="text"
                 required
+                maxLength={MAX_VERSION_LENGTH}
                 disabled={uploading}
                 value={dataVersion}
                 onChange={(e) => setDataVersion(e.target.value)}
@@ -517,7 +626,7 @@ export default function ReleasesUploadTab({
                 Bấm để chọn tệp bộ cài hoặc gói dữ liệu
               </span>
               <span className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Hỗ trợ tệp lớn (VD: GGMaps_v2.0.8.rar, QuyHoach_v1.2.0.apk, quyhoach_core_v1.db.gz)
+                Hỗ trợ tệp lớn (VD: GGmaps_v2.0.10.rar, QuyHoach_DaNang_v1.2.2.apk, quyhoach_core_v1.db.gz)
               </span>
             </label>
           ) : (
@@ -682,8 +791,11 @@ export default function ReleasesUploadTab({
                         {rel.product_name || rel.app_name} — v{rel.version}
                       </div>
                       {rel.file_hash && (
-                        <div className="font-mono text-[11px] text-gray-400">
-                          SHA-256: {rel.file_hash.slice(0, 16)}...
+                        <div
+                          className="font-mono text-[11px] text-gray-400"
+                          title={`SHA-256: ${rel.file_hash}`}
+                        >
+                          Mã kiểm tra: {rel.file_hash.slice(0, 16)}...
                         </div>
                       )}
                     </td>
@@ -699,11 +811,17 @@ export default function ReleasesUploadTab({
                       {isDataPackKind(rel.artifact_kind) || rel.is_data_pack ? (
                         <div className="flex flex-col gap-1">
                           <span className="inline-flex w-fit items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            Chỉ tải trong app
+                            Chỉ tải trong ứng dụng
                           </span>
                           {rel.data_version && (
-                            <span className="font-mono text-[11px] text-gray-500">
-                              data_version: {rel.data_version}
+                            <span
+                              className="text-[11px] text-gray-500"
+                              title={`data_version: ${rel.data_version}`}
+                            >
+                              Phiên bản dữ liệu:{" "}
+                              <code className="font-mono">
+                                {rel.data_version}
+                              </code>
                             </span>
                           )}
                         </div>

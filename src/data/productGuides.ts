@@ -44,7 +44,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Nhập từ khóa cần tìm kiếm",
         caption:
           "Nhập danh sách từ khóa theo từng dòng, chọn tốc độ tìm phù hợp rồi bấm Bắt Đầu Tìm Kiếm.",
-        image: "/images/guides/ggmaps/step-1.webp",
+        image: "/images/guides/ggmaps/step-1.webp?v=2",
         alt: "Màn hình nhập từ khóa tìm kiếm địa điểm trên phần mềm GGmaps",
       },
       {
@@ -52,7 +52,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Xem danh sách kết quả & xuất Excel",
         caption:
           "Bảng kết quả hiển thị đầy đủ tên địa điểm, số điện thoại, điểm đánh giá và số lượt đánh giá kèm nút lọc nhanh và Xuất Excel.",
-        image: "/images/guides/ggmaps/step-2.webp",
+        image: "/images/guides/ggmaps/step-2.webp?v=2",
         alt: "Bảng kết quả danh sách địa điểm mẫu trên phần mềm GGmaps",
       },
       {
@@ -60,7 +60,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Xem lại lịch sử các đợt tìm kiếm",
         caption:
           "Mở lại toàn bộ các đợt tìm kiếm trước đó, xem chi tiết từng địa điểm và bấm Xuất lại Excel bất cứ lúc nào.",
-        image: "/images/guides/ggmaps/step-3.webp",
+        image: "/images/guides/ggmaps/step-3.webp?v=2",
         alt: "Màn hình lịch sử các đợt tìm kiếm trên phần mềm GGmaps",
       },
       {
@@ -68,7 +68,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Bảo mật thiết bị & hỗ trợ qua Zalo",
         caption:
           "Bật tắt khóa chia sẻ thiết bị để bảo vệ tài khoản và kết nối nhanh với bộ phận hỗ trợ qua Zalo khi cần hướng dẫn.",
-        image: "/images/guides/ggmaps/step-4.webp",
+        image: "/images/guides/ggmaps/step-4.webp?v=2",
         alt: "Màn hình bảo mật thiết bị và hỗ trợ qua Zalo trên phần mềm GGmaps",
       },
     ],
@@ -142,7 +142,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Quản lý các bản sao ứng dụng gọn gàng",
         caption:
           "Màn hình chính sắp xếp các bản sao tách biệt kèm lọc nhãn (Công việc, Cá nhân, Bán hàng, Quan trọng), Dọn đệm, Không gian ẩn và Ngụy trang.",
-        image: "/images/guides/clone-app/step-1.webp",
+        image: "/images/guides/clone-app/step-1.webp?v=2",
         alt: "Màn hình chính quản lý các bản sao ứng dụng trên Copy App",
       },
       {
@@ -150,7 +150,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Chọn ứng dụng cần nhân bản",
         caption:
           "Tìm nhanh và chọn bất kỳ ứng dụng nào đã cài trên điện thoại rồi bấm Nhân bản để tạo bản sao độc lập.",
-        image: "/images/guides/clone-app/step-2.webp",
+        image: "/images/guides/clone-app/step-2.webp?v=2",
         alt: "Màn hình Chọn ứng dụng cần nhân bản trên Copy App",
       },
       {
@@ -158,7 +158,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Thiết lập số lượng & đặt tên bản sao",
         caption:
           "Hộp thoại Thiết lập bản nhân bản cho phép tạo cùng lúc từ 1 đến 5 bản sao, đặt tên hiển thị gợi nhớ và chọn nhãn màu phân loại công việc.",
-        image: "/images/guides/clone-app/step-3.webp",
+        image: "/images/guides/clone-app/step-3.webp?v=2",
         alt: "Hộp thoại Thiết lập bản nhân bản tạo nhiều bản sao trên Copy App",
       },
       {
@@ -166,7 +166,7 @@ export const PRODUCT_GUIDES: Record<string, ProductGuideConfig> = {
         title: "Quản lý thông báo riêng cho từng bản sao",
         caption:
           "Chọn chế độ thông báo Bình thường, Tắt hoặc Ẩn nội dung cho từng bản sao độc lập, kèm nút Bật tất cả hoặc Tắt tất cả nhanh chóng.",
-        image: "/images/guides/clone-app/step-4.webp",
+        image: "/images/guides/clone-app/step-4.webp?v=2",
         alt: "Màn hình Quản lý thông báo riêng cho từng bản sao trên Copy App",
       },
     ],

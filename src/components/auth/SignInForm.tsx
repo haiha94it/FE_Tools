@@ -9,7 +9,7 @@ import { env } from "@/config/env";
 import { useAuthStore } from "@/stores/use-auth-store";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useState } from "react";
 
 function SignInFormContent() {
   const router = useRouter();
@@ -19,15 +19,17 @@ function SignInFormContent() {
   const error = useAuthStore((s) => s.error);
   const clearError = useAuthStore((s) => s.clearError);
 
-  const [username, setUsername] = useState("");
+  const prefillUser = searchParams.get("username");
+  const [username, setUsername] = useState(prefillUser || "");
   const [password, setPassword] = useState("");
+  const [prevPrefill, setPrevPrefill] = useState<string | null>(prefillUser);
 
-  useEffect(() => {
-    const prefillUser = searchParams.get("username");
+  if (prefillUser !== prevPrefill) {
+    setPrevPrefill(prefillUser);
     if (prefillUser) {
       setUsername(prefillUser);
     }
-  }, [searchParams]);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

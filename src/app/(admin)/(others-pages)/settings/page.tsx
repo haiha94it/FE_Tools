@@ -352,11 +352,11 @@ export default function SettingsPage() {
       setPublicEnabled(response.data.enabled);
       setMsg(
         response.data.enabled
-          ? "Đã hiển thị giao diện public."
-          : "Đã ẩn giao diện public.",
+          ? "Đã hiển thị giao diện công khai."
+          : "Đã ẩn giao diện công khai.",
       );
     } catch {
-      setMsg("Không thể đổi trạng thái giao diện public.");
+      setMsg("Không thể đổi trạng thái giao diện công khai.");
     } finally {
       setPublicStatusSaving(false);
     }
@@ -382,19 +382,19 @@ export default function SettingsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Form 1: Cài đặt site chung */}
+        {/* Form 1: Cài đặt trang web chung */}
         <form
           onSubmit={save}
           className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs dark:border-gray-800 dark:bg-gray-900"
         >
           <div className="border-b border-gray-100 pb-3 dark:border-gray-800">
             <h2 className="font-semibold text-gray-900 dark:text-white">
-              Cấu hình Site
+              Cấu hình Trang web
             </h2>
           </div>
 
           <label className="block text-sm">
-            <span className="text-gray-600 dark:text-gray-300">Tên site</span>
+            <span className="text-gray-600 dark:text-gray-300">Tên trang web</span>
             <input
               className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               value={siteName}
@@ -422,7 +422,7 @@ export default function SettingsPage() {
             type="submit"
             className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-600"
           >
-            Lưu cài đặt site
+            Lưu cài đặt trang web
           </button>
           {msg && (
             <p className="text-sm font-medium text-success-600 dark:text-success-400">
@@ -732,7 +732,7 @@ export default function SettingsPage() {
 
             <label className="block text-sm">
               <span className="font-medium text-gray-700 dark:text-gray-300">
-                URL ảnh logo Bộ Công Thương (tùy chọn)
+                Đường dẫn ảnh biểu trưng Bộ Công Thương (tùy chọn)
               </span>
               <input
                 type="text"
@@ -820,7 +820,7 @@ export default function SettingsPage() {
           {currentQrHash && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Smart Cache Hash: <code className="font-mono">{currentQrHash}</code>
+              Mã kiểm tra bộ đệm: <code className="font-mono">{currentQrHash}</code>
             </span>
           )}
         </div>
@@ -870,10 +870,10 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Cột phải: Live Preview Frame */}
+          {/* Cột phải: Khung xem trước trực tiếp */}
           <div className="flex flex-col space-y-2">
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Xem trước hiển thị (Live Preview)
+              Xem trước trực tiếp
             </span>
             <div className="flex-1 min-h-[220px] rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950 p-4 flex flex-col items-center justify-center text-center">
               {previewUrl ? (
@@ -924,7 +924,7 @@ export default function SettingsPage() {
                     </p>
                     {currentQrHash && (
                       <p className="text-[11px] text-gray-400 font-mono">
-                        Hash: {currentQrHash}
+                        Mã kiểm tra: {currentQrHash}
                       </p>
                     )}
                     <button
@@ -994,12 +994,12 @@ export default function SettingsPage() {
         </div>
       </form>
 
-      {/* Công tắc giao diện public */}
+      {/* Công tắc giao diện công khai */}
       <section className="max-w-md rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs dark:border-gray-800 dark:bg-gray-900">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold text-gray-900 dark:text-white">
-              Giao diện public
+              Giao diện công khai
             </h2>
             <p className="mt-1 text-sm text-gray-500">
               {publicStatusLoading
@@ -1022,8 +1022,8 @@ export default function SettingsPage() {
             {publicStatusSaving
               ? "Đang cập nhật…"
               : publicEnabled
-                ? "Ẩn giao diện public"
-                : "Hiển thị giao diện public"}
+                ? "Ẩn giao diện công khai"
+                : "Hiển thị giao diện công khai"}
           </button>
         </div>
       </section>

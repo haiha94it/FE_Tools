@@ -12,7 +12,6 @@ import type {
   ChunkUploadCompleteResponse,
   ChunkUploadInitPayload,
   ChunkUploadInitResponse,
-  ChunkUploadStatusResponse,
 } from "@/types/storefront";
 
 function withProductParams(productId?: number | null) {
@@ -272,15 +271,6 @@ export async function completeReleaseChunkUpload(
     API_LICENSING_ADMIN.UPLOAD_COMPLETE(uploadId),
     {},
     { timeout: 300_000 },
-  );
-  return res.data;
-}
-
-export async function getReleaseChunkUploadStatus(
-  uploadId: string,
-): Promise<ChunkUploadStatusResponse> {
-  const res = await api.get<ChunkUploadStatusResponse>(
-    API_LICENSING_ADMIN.UPLOAD_STATUS(uploadId),
   );
   return res.data;
 }

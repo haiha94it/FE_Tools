@@ -242,7 +242,7 @@ export default function UsersPage() {
         <div className="relative w-full max-w-sm">
           <input
             type="text"
-            placeholder="🔍 Tìm username, họ tên, SĐT, email..."
+            placeholder="🔍 Tìm tên đăng nhập, họ tên, SĐT, email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-900 placeholder-gray-400 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder-gray-500"
@@ -266,7 +266,7 @@ export default function UsersPage() {
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-gray-100 text-gray-500 dark:border-gray-800 dark:text-gray-400 bg-gray-50/50 dark:bg-gray-950/30">
             <tr>
-              <th className="px-4 py-3">ID</th>
+              <th className="px-4 py-3">Mã số</th>
               <th className="px-4 py-3">Tên đăng nhập</th>
               <th className="px-4 py-3">Họ tên / Đại lý</th>
               <th className="px-4 py-3">Số điện thoại</th>
@@ -324,11 +324,11 @@ export default function UsersPage() {
                   <td className="px-4 py-3 text-xs">
                     {u.is_admin ? (
                       <span className="rounded-md bg-purple-50 px-2 py-0.5 font-bold text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
-                        Admin
+                        Quản trị viên
                       </span>
                     ) : (
                       <span className="rounded-md bg-brand-50 px-2 py-0.5 font-semibold text-brand-700 dark:bg-brand-950/40 dark:text-brand-300">
-                        Đại lý / User
+                        Đại lý / Người dùng
                       </span>
                     )}
                   </td>
@@ -386,7 +386,7 @@ export default function UsersPage() {
                 <div className="flex items-center gap-1.5 shrink-0">
                   {u.is_admin ? (
                     <span className="rounded-md bg-purple-50 px-2 py-0.5 text-xs font-bold text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
-                      Admin
+                      Quản trị viên
                     </span>
                   ) : (
                     <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-950/40 dark:text-brand-300">
@@ -474,11 +474,11 @@ export default function UsersPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  Tên đăng nhập (Username) <span className="text-error-500">*</span>
+                  Tên đăng nhập <span className="text-error-500">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="agency_hanoi"
+                  placeholder="dai_ly_hanoi"
                   value={form.username}
                   onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
                   className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
@@ -548,7 +548,7 @@ export default function UsersPage() {
                   onChange={(e) => setForm((f) => ({ ...f, is_admin: e.target.checked }))}
                   className="rounded border-gray-300 text-brand-500 focus:ring-brand-500"
                 />
-                Quản trị viên (Admin)
+                Quản trị viên
               </label>
 
               <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -558,7 +558,7 @@ export default function UsersPage() {
                   onChange={(e) => setForm((f) => ({ ...f, is_premium: e.target.checked }))}
                   className="rounded border-gray-300 text-brand-500 focus:ring-brand-500"
                 />
-                Tài khoản Premium
+                Tài khoản cao cấp
               </label>
             </div>
 

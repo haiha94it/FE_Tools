@@ -4,7 +4,7 @@ import Button from "@/components/ui/button/Button";
 import Input from "@/components/form/input/InputField";
 import { Modal } from "@/components/ui/modal";
 import type { PromptOptions } from "@/types/confirm";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 interface PromptDialogProps extends PromptOptions {
   isOpen: boolean;
@@ -24,12 +24,14 @@ export default function PromptDialog({
   onConfirm,
 }: PromptDialogProps) {
   const [value, setValue] = useState(defaultValue);
+  const [prevSync, setPrevSync] = useState({ isOpen, defaultValue });
 
-  useEffect(() => {
+  if (prevSync.isOpen !== isOpen || prevSync.defaultValue !== defaultValue) {
+    setPrevSync({ isOpen, defaultValue });
     if (isOpen) {
       setValue(defaultValue);
     }
-  }, [isOpen, defaultValue]);
+  }
 
   const handleConfirm = () => {
     onConfirm(value.trim());

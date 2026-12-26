@@ -64,7 +64,7 @@ function formatDateInput(dateStr?: string | null): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Màu badge phân biệt từng ứng dụng (GGmaps, Clone App, Quy Hoạch và các app mở rộng sau này). */
+/** Màu badge phân biệt từng ứng dụng (GGmaps, Copy App, Quy Hoạch và các ứng dụng mở rộng sau này). */
 function appBadgeClass(productCode?: string, productId?: number): string {
   const code = (productCode || "").toLowerCase();
   if (code === "ggmaps") {
@@ -82,6 +82,57 @@ function appBadgeClass(productCode?: string, productId?: number): string {
         code.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0),
     ) % FALLBACK_APP_BADGE_PALETTE.length;
   return FALLBACK_APP_BADGE_PALETTE[idx];
+}
+
+const STATIC_LICENSE_TYPE_LABELS: Record<string, string> = {
+  TRIAL: "Dùng thử",
+  PAID_1M: "Gói 1 tháng",
+  MONTH_1: "Gói 1 tháng",
+  "1M": "Gói 1 tháng",
+  PAID_3M: "Gói 3 tháng",
+  MONTH_3: "Gói 3 tháng",
+  "3M": "Gói 3 tháng",
+  PAID_6M: "Gói 6 tháng",
+  MONTH_6: "Gói 6 tháng",
+  "6M": "Gói 6 tháng",
+  MONTH_12: "Gói 1 năm",
+  YEAR_1: "Gói 1 năm",
+  PAID_1Y: "Gói 1 năm",
+  "1Y": "Gói 1 năm",
+  PAID_LIFETIME: "Gói trọn đời",
+  LIFETIME: "Gói trọn đời",
+  PAID_CUSTOM: "Gói tùy chỉnh",
+  CUSTOM: "Gói tùy chỉnh",
+};
+
+/** Chuyển mã loại gói bản quyền (TRIAL, MONTH_1, MONTH_6, LIFETIME...) sang nhãn tiếng Việt. */
+function formatLicenseTypeLabel(
+  rawType?: string | null,
+  productId?: number | null,
+  plans?: AdminPricingPlan[],
+): string {
+  const code = (rawType || "").trim();
+  if (!code) return "Chưa có gói";
+  const upper = code.toUpperCase();
+  if (upper === "TRIAL") return "Dùng thử";
+  if (plans && plans.length > 0) {
+    const matchedPlan = plans.find(
+      (pl) =>
+        pl.code.trim().toUpperCase() === upper &&
+        (!productId || !pl.product || pl.product === productId),
+    );
+    if (matchedPlan?.name) return matchedPlan.name;
+  }
+  if (STATIC_LICENSE_TYPE_LABELS[upper]) {
+    return STATIC_LICENSE_TYPE_LABELS[upper];
+  }
+  const monthMatch = upper.match(/^MONTH_(\d+)$/);
+  if (monthMatch) return `Gói ${monthMatch[1]} tháng`;
+  const yearMatch = upper.match(/^YEAR_(\d+)$/);
+  if (yearMatch) return `Gói ${yearMatch[1]} năm`;
+  const dayMatch = upper.match(/^DAY_(\d+)$/);
+  if (dayMatch) return `Gói ${dayMatch[1]} ngày`;
+  return code;
 }
 
 /** Nhãn tiếng Việt cho trạng thái gói bản quyền của hồ sơ. */
@@ -472,7 +523,11 @@ export default function CustomersTab({
         "Hệ điều hành": osList || "—",
         "Phiên bản App": versionList || "—",
         "Số thiết bị": devices.length,
-        "Gói bản quyền": p.current_license?.license_type || "Chưa có",
+        "Gói bản quyền": formatLicenseTypeLabel(
+          p.current_license?.license_type,
+          p.product_id,
+          allPlans,
+        ),
         "Trạng thái gói": licenseStatusLabel(p.license_status),
         "Hạn sử dụng": p.current_license
           ? new Date(p.current_license.valid_until).toLocaleDateString("vi-VN")
@@ -697,8 +752,13 @@ export default function CustomersTab({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`rounded-md px-2 py-0.5 text-xs font-bold ${licenseStatusBadgeClass(p.license_status)}`}
+                              title={lic.license_type}
                             >
-                              {lic.license_type}
+                              {formatLicenseTypeLabel(
+                                lic.license_type,
+                                p.product_id,
+                                allPlans,
+                              )}
                             </span>
                             <span className="text-[11px] text-gray-500 dark:text-gray-400">
                               {licenseStatusLabel(p.license_status)}
@@ -791,8 +851,13 @@ export default function CustomersTab({
                       <>
                         <span
                           className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${licenseStatusBadgeClass(p.license_status)}`}
+                          title={lic.license_type}
                         >
-                          {lic.license_type}
+                          {formatLicenseTypeLabel(
+                            lic.license_type,
+                            p.product_id,
+                            allPlans,
+                          )}
                         </span>
                         <span className="text-[11px] text-gray-600 dark:text-gray-300">
                           {new Date(lic.valid_until).toLocaleDateString("vi-VN")}
@@ -1073,7 +1138,7 @@ export default function CustomersTab({
                                 {d.hostname &&
                                 d.device_model &&
                                 d.hostname !== d.device_model
-                                  ? ` · Host: ${d.hostname}`
+                                  ? ` · Tên máy: ${d.hostname}`
                                   : ""}
                               </div>
                               <div className="font-mono text-[11px] text-gray-400">
@@ -1183,8 +1248,8 @@ export default function CustomersTab({
               >
                 <option value="TRIAL">
                   {issueProductTrialDays
-                    ? `Dùng thử (TRIAL — ${issueProductTrialDays} ngày)`
-                    : "Dùng thử (TRIAL)"}
+                    ? `Dùng thử (${issueProductTrialDays} ngày)`
+                    : "Dùng thử"}
                 </option>
                 {issueModalPlans.map((p) => (
                   <option key={p.id} value={p.id}>

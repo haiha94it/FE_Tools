@@ -26,7 +26,7 @@ const AppHeader: React.FC = () => {
     setApplicationMenuOpen(!isApplicationMenuOpen);
   };
 
-  // Tiêu đề thu nhỏ đặt trên thanh header ngang hàng nút sidebar
+  // Tiêu đề thu nhỏ đặt trên thanh đầu trang ngang hàng nút thanh bên
   const getHeaderInfo = () => {
     if (!pathname) return null;
     if (pathname.startsWith("/licensing")) {
@@ -45,11 +45,11 @@ const AppHeader: React.FC = () => {
       <div className="flex grow flex-col items-center justify-between lg:flex-row lg:px-6">
         <div className="flex w-full items-center justify-between gap-2 border-b border-gray-200 px-3 py-2.5 sm:gap-3 lg:justify-normal lg:border-b-0 lg:px-0 lg:py-3 dark:border-gray-800 min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <Tooltip content="Mở/đóng sidebar" side="bottom">
+            <Tooltip content="Mở/đóng thanh bên" side="bottom">
               <button
                 className="z-99999 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 lg:flex lg:h-10 lg:w-10 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 transition"
                 onClick={handleToggle}
-                aria-label="Mở/đóng sidebar"
+                aria-label="Mở/đóng thanh bên"
               >
                 {isMobileOpen ? (
                   <svg

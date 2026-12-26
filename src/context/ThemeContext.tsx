@@ -23,6 +23,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     const savedTheme = localStorage.getItem("theme") as Theme | null;
     const initialTheme = savedTheme || "light"; // Default to light theme
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc theme từ localStorage sau hydration để khớp SSR
     setTheme(initialTheme);
     setIsInitialized(true);
   }, []);

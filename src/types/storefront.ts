@@ -80,7 +80,6 @@ export interface AdminProduct {
   supported_os_text: string;
   order_prefix: string;
   default_trial_days: number;
-  offline_grace_days?: number;
   is_active: boolean;
   show_on_storefront: boolean;
   sort_order: number;
@@ -282,12 +281,4 @@ export interface ChunkUploadChunkResponse {
 export interface ChunkUploadCompleteResponse {
   status: string;
   release: AdminAppRelease;
-}
-
-export interface ChunkUploadStatusResponse {
-  status: string;
-  error_message?: string;
-  received_chunks: number[];
-  total_chunks: number;
-  release?: AdminAppRelease | null;
 }

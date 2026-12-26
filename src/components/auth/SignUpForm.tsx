@@ -85,12 +85,20 @@ export default function SignUpForm() {
       setTimeout(() => {
         router.push(`/login?username=${encodeURIComponent(username)}`);
       }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[AUTH] Đăng ký đại lý thất bại", err);
+      const apiErr = err as {
+        response?: {
+          data?: {
+            message?: string;
+            errors?: { username?: string[]; phone_number?: string[] };
+          };
+        };
+      };
       const errorMsg =
-        err?.response?.data?.message ||
-        err?.response?.data?.errors?.username?.[0] ||
-        err?.response?.data?.errors?.phone_number?.[0] ||
+        apiErr?.response?.data?.message ||
+        apiErr?.response?.data?.errors?.username?.[0] ||
+        apiErr?.response?.data?.errors?.phone_number?.[0] ||
         "Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.";
       setError(errorMsg);
     } finally {
@@ -180,7 +188,7 @@ export default function SignUpForm() {
 
               <div>
                 <Label>
-                  Tên đăng nhập (Username) <span className="text-error-500">*</span>
+                  Tên đăng nhập <span className="text-error-500">*</span>
                 </Label>
                 <Input
                   placeholder="Nhập tên đăng nhập (viết liền, không dấu)"

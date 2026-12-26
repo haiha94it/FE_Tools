@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test:vat": "tsc -p src/features/calculators/vat/__tests__/tsconfig.json && NODE_PATH=./node_modules node /tmp/cong-cu-nghe-vat-tests/features/calculators/vat/__tests__/vat.test.js"
+    "test:vat": "tsc -p src/features/calculators/vat/__tests__/tsconfig.json && node -e \"process.env.NODE_PATH=require('node:path').resolve('node_modules');require('node:module').Module._initPaths();require('/tmp/cong-cu-nghe-vat-tests/features/calculators/vat/__tests__/vat.test.js')\""
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.19",

@@ -112,8 +112,8 @@ export default function AdminLicensingPage() {
             >
               <option value="">Tất cả sản phẩm ({products.length})</option>
               {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.code})
+                <option key={p.id} value={p.id} title={p.code}>
+                  {p.name}
                 </option>
               ))}
             </select>
