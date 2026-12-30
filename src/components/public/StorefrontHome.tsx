@@ -1,5 +1,6 @@
 "use client";
 
+import ContactQrTrigger from "@/components/public/ContactQrModal";
 import { getProductGuide } from "@/data/productGuides";
 import type { ProductGuideConfig } from "@/data/productGuides";
 import {
@@ -323,12 +324,6 @@ export default function StorefrontHome({
       (p) => (p.platform || "").toUpperCase() === platformFilter,
     );
   }, [products, platformFilter]);
-
-  const hasSupport = Boolean(
-    supportChannels.hotline ||
-      supportChannels.email ||
-      supportChannels.zalo_link,
-  );
 
   return (
     <>
@@ -683,38 +678,20 @@ export default function StorefrontHome({
               </p>
             </div>
 
-            {hasSupport && (
-              <div className="flex flex-wrap gap-3">
-                {supportChannels.zalo_link && (
-                  <a
-                    href={supportChannels.zalo_link}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
-                  >
-                    Nhắn tin Zalo
-                  </a>
-                )}
-                {supportChannels.hotline && (
-                  <a
-                    href={`tel:${supportChannels.hotline.replace(/\s+/g, "")}`}
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#059669] bg-white px-5 text-sm font-semibold text-[#059669] transition-colors hover:bg-[#ecfdf5]"
-                  >
-                    Gọi {supportChannels.hotline}
-                  </a>
-                )}
-                {!supportChannels.zalo_link &&
-                  !supportChannels.hotline &&
-                  supportChannels.email && (
-                    <a
-                      href={`mailto:${supportChannels.email}`}
-                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
-                    >
-                      Gửi email hỗ trợ
-                    </a>
-                  )}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-3">
+              <ContactQrTrigger
+                variant="primary"
+                label="Liên hệ qua mã QR Zalo"
+              />
+              {supportChannels.hotline && (
+                <a
+                  href={`tel:${supportChannels.hotline.replace(/\s+/g, "")}`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#059669] bg-white px-5 text-sm font-semibold text-[#059669] transition-colors hover:bg-[#ecfdf5]"
+                >
+                  Gọi {supportChannels.hotline}
+                </a>
+              )}
+            </div>
           </div>
         </div>
       </section>

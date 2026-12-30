@@ -1,4 +1,5 @@
 import BrandLogo from "@/components/common/BrandLogo";
+import ContactQrTrigger from "@/components/public/ContactQrModal";
 import { LEGAL_BRAND_NAME } from "@/constants/brand";
 import {
   fetchPublicConfig,
@@ -46,7 +47,6 @@ export default async function PublicShell({
   const support = config.support_channels ?? {};
   const siteName = config.site_name || LEGAL_BRAND_NAME;
   const hotline = (legal.support_hotline || support.hotline || "").trim();
-  const email = (legal.support_email || support.email || "").trim();
   const workingHours = (legal.working_hours || support.working_hours || "").trim();
   const zaloLink = (support.zalo_link || "").trim();
   const telegramLink = (support.telegram_link || "").trim();
@@ -56,8 +56,7 @@ export default async function PublicShell({
       legal.tax_code ||
       legal.registered_address ||
       legal.legal_representative ||
-      hotline ||
-      email,
+      hotline,
   );
 
   return (
@@ -98,6 +97,7 @@ export default async function PublicShell({
             >
               Hỗ trợ
             </Link>
+            <ContactQrTrigger variant="header-nav" label="Liên hệ" />
             <Link
               href="/dieu-khoan"
               className="transition-colors hover:text-[#059669]"
@@ -106,7 +106,8 @@ export default async function PublicShell({
             </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <ContactQrTrigger variant="header-outline" label="Liên hệ" />
             <Link
               href="/#san-pham"
               className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#059669] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10b981] focus-visible:ring-offset-2"
@@ -195,21 +196,6 @@ export default async function PublicShell({
                       </dd>
                     </div>
                   )}
-                  {email && (
-                    <div>
-                      <dt className="inline font-semibold text-slate-800">
-                        Email:{" "}
-                      </dt>
-                      <dd className="inline">
-                        <a
-                          href={`mailto:${email}`}
-                          className="font-medium text-[#059669] hover:underline"
-                        >
-                          {email}
-                        </a>
-                      </dd>
-                    </div>
-                  )}
                   {workingHours && (
                     <div>
                       <dt className="inline font-semibold text-slate-800">
@@ -221,30 +207,32 @@ export default async function PublicShell({
                 </dl>
               )}
 
-              {(zaloLink || telegramLink) && (
-                <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
-                  {zaloLink && (
-                    <a
-                      href={zaloLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center rounded-md border border-emerald-200 bg-white px-3 py-1.5 text-[#059669] transition-colors hover:bg-[#ecfdf5]"
-                    >
-                      Hỗ trợ qua Zalo
-                    </a>
-                  )}
-                  {telegramLink && (
-                    <a
-                      href={telegramLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center rounded-md border border-emerald-200 bg-white px-3 py-1.5 text-[#059669] transition-colors hover:bg-[#ecfdf5]"
-                    >
-                      Hỗ trợ qua Telegram
-                    </a>
-                  )}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold">
+                <ContactQrTrigger
+                  variant="footer-link"
+                  label="Quét mã QR Zalo liên hệ"
+                />
+                {zaloLink && (
+                  <a
+                    href={zaloLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center rounded-md border border-emerald-200 bg-white px-3 py-1.5 text-[#059669] transition-colors hover:bg-[#ecfdf5]"
+                  >
+                    Mở Zalo hỗ trợ
+                  </a>
+                )}
+                {telegramLink && (
+                  <a
+                    href={telegramLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center rounded-md border border-emerald-200 bg-white px-3 py-1.5 text-[#059669] transition-colors hover:bg-[#ecfdf5]"
+                  >
+                    Hỗ trợ qua Telegram
+                  </a>
+                )}
+              </div>
 
               {/* Huy hiệu Bộ Công Thương: CHỈ hiển thị khi moit_badge_visible === true */}
               {config.moit_badge_visible === true && legal.moit_verify_url && (

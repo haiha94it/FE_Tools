@@ -1,3 +1,4 @@
+import ContactQrTrigger from "@/components/public/ContactQrModal";
 import PublicShell from "@/components/public/PublicShell";
 import { LEGAL_BRAND_NAME } from "@/constants/brand";
 import { fetchPublicConfig } from "@/services/storefront.service";
@@ -151,21 +152,17 @@ export default async function LegalPageLayout({
                   </dd>
                 </div>
               )}
-              {email && (
-                <div>
-                  <dt className="inline font-semibold text-slate-900">
-                    Email:{" "}
-                  </dt>
-                  <dd className="inline">
-                    <a
-                      href={`mailto:${email}`}
-                      className="font-semibold text-[#059669] hover:underline"
-                    >
-                      {email}
-                    </a>
-                  </dd>
-                </div>
-              )}
+              <div>
+                <dt className="inline font-semibold text-slate-900">
+                  Kênh hỗ trợ trực tiếp:{" "}
+                </dt>
+                <dd className="inline-flex align-middle">
+                  <ContactQrTrigger
+                    variant="footer-link"
+                    label="Quét mã QR Zalo liên hệ"
+                  />
+                </dd>
+              </div>
               {workingHours && (
                 <div>
                   <dt className="inline font-semibold text-slate-900">

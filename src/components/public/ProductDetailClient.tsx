@@ -1,5 +1,6 @@
 "use client";
 
+import ContactQrTrigger from "@/components/public/ContactQrModal";
 import ProductGuideGallery from "@/components/public/ProductGuideGallery";
 import { getProductGuide } from "@/data/productGuides";
 import {
@@ -41,12 +42,6 @@ export default function ProductDetailClient({
         "Giải nén thư mục vừa tải (nếu là tệp nén) rồi mở tệp chạy chương trình.",
         `Mở ${displayName}, nhập số điện thoại để bắt đầu sử dụng. Cần hỗ trợ cài đặt hoặc nâng cấp, nhắn ngay qua Zalo.`,
       ];
-
-  const hasSupport = Boolean(
-    supportChannels.hotline ||
-      supportChannels.zalo_link ||
-      supportChannels.email,
-  );
 
   return (
     <>
@@ -241,38 +236,20 @@ export default function ProductDetailClient({
               </p>
             </div>
 
-            {hasSupport && (
-              <div className="flex flex-wrap gap-3">
-                {supportChannels.zalo_link && (
-                  <a
-                    href={supportChannels.zalo_link}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
-                  >
-                    Nhắn Zalo hỗ trợ
-                  </a>
-                )}
-                {supportChannels.hotline && (
-                  <a
-                    href={`tel:${supportChannels.hotline.replace(/\s+/g, "")}`}
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#059669] bg-white px-5 text-sm font-semibold text-[#059669] transition-colors hover:bg-[#ecfdf5]"
-                  >
-                    Gọi {supportChannels.hotline}
-                  </a>
-                )}
-                {!supportChannels.zalo_link &&
-                  !supportChannels.hotline &&
-                  supportChannels.email && (
-                    <a
-                      href={`mailto:${supportChannels.email}`}
-                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
-                    >
-                      Gửi email hỗ trợ
-                    </a>
-                  )}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-3">
+              <ContactQrTrigger
+                variant="primary"
+                label="Liên hệ qua mã QR Zalo"
+              />
+              {supportChannels.hotline && (
+                <a
+                  href={`tel:${supportChannels.hotline.replace(/\s+/g, "")}`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#059669] bg-white px-5 text-sm font-semibold text-[#059669] transition-colors hover:bg-[#ecfdf5]"
+                >
+                  Gọi {supportChannels.hotline}
+                </a>
+              )}
+            </div>
           </div>
         </div>
       </section>
