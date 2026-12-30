@@ -32,26 +32,51 @@ const VARIANT_CLASSES: Record<TriggerVariant, string> = {
     "cursor-pointer inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#059669] transition-colors hover:bg-[#ecfdf5]",
 };
 
+export interface ExportWhiteQrPngOptions {
+  src: string;
+  fileName: string;
+  footerTitle?: string;
+  footerSubtitle?: string;
+}
+
 /**
- * Vẽ ảnh mã QR lên canvas nền trắng đặc (#FFFFFF) có viền trắng chuẩn (quiet zone)
- * và xuất thành tệp PNG sắc nét để quét trực tiếp trên ứng dụng Zalo điện thoại.
+ * Vẽ ảnh mã QR lên canvas nền trắng đặc (#FFFFFF) giữ nguyên tỷ lệ gốc + viền trắng chuẩn (quiet zone)
+ * và xuất thành tệp PNG sắc nét để quét trực tiếp trong ứng dụng Ngân hàng / Zalo.
  */
-async function exportContactQrAsWhitePng(): Promise<void> {
+export async function exportQrImageAsWhitePng({
+  src,
+  fileName,
+  footerTitle = "",
+  footerSubtitle = "",
+}: ExportWhiteQrPngOptions): Promise<void> {
+  const cleanSrc = String(src || "").trim();
+  if (!cleanSrc) {
+    throw new Error("Thiếu dữ liệu ảnh mã QR.");
+  }
+
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.crossOrigin = "anonymous";
     el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error("Không thể nạp ảnh mã QR liên hệ."));
-    el.src = CONTACT_QR_IMAGE_SRC;
+    el.onerror = () => reject(new Error("Không thể nạp ảnh mã QR."));
+    el.src = cleanSrc;
   });
 
-  const qrSize = Math.max(720, Math.min(1040, Math.max(img.naturalWidth || 520, img.naturalHeight || 520)));
+  const natW = Math.max(1, img.naturalWidth || 520);
+  const natH = Math.max(1, img.naturalHeight || 520);
+  const maxDim = Math.max(natW, natH);
+  const targetMax = Math.max(720, Math.min(1040, maxDim));
+  const dstW = Math.max(1, Math.round(natW * (targetMax / maxDim)));
+  const dstH = Math.max(1, Math.round(natH * (targetMax / maxDim)));
   const quietZone = 64;
-  const footerHeight = 96;
+  const cleanTitle = footerTitle.trim();
+  const cleanSub = footerSubtitle.trim();
+  const footerHeight =
+    cleanTitle && cleanSub ? 96 : cleanTitle || cleanSub ? 60 : 0;
 
   const canvas = document.createElement("canvas");
-  canvas.width = qrSize + quietZone * 2;
-  canvas.height = qrSize + quietZone * 2 + footerHeight;
+  canvas.width = dstW + quietZone * 2;
+  canvas.height = dstH + quietZone * 2 + footerHeight;
 
   const ctx = canvas.getContext("2d");
   if (!ctx) {
@@ -62,17 +87,25 @@ async function exportContactQrAsWhitePng(): Promise<void> {
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Vẽ mã QR sắc nét giữ đủ quiet zone 4 phía
-  ctx.drawImage(img, quietZone, quietZone, qrSize, qrSize);
+  // Vẽ mã QR sắc nét giữ nguyên tỷ lệ và đủ quiet zone 4 phía
+  ctx.drawImage(img, quietZone, quietZone, dstW, dstH);
 
-  // Chú thích gọn sạch phía dưới chân ảnh
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 30px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Hỗ trợ kỹ thuật — Công Cụ Nghề", canvas.width / 2, quietZone + qrSize + 40);
-  ctx.fillStyle = "#334155";
-  ctx.font = "24px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Quét mã bằng ứng dụng Zalo", canvas.width / 2, quietZone + qrSize + 76);
+  // Chú thích gọn sạch phía dưới chân ảnh (nếu có)
+  if (cleanTitle || cleanSub) {
+    ctx.textAlign = "center";
+    let baselineY = quietZone + dstH + 40;
+    if (cleanTitle) {
+      ctx.fillStyle = "#0F172A";
+      ctx.font = "bold 30px system-ui, -apple-system, sans-serif";
+      ctx.fillText(cleanTitle, canvas.width / 2, baselineY);
+      baselineY += 36;
+    }
+    if (cleanSub) {
+      ctx.fillStyle = "#334155";
+      ctx.font = "24px system-ui, -apple-system, sans-serif";
+      ctx.fillText(cleanSub, canvas.width / 2, baselineY);
+    }
+  }
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png", 1.0),
@@ -85,13 +118,22 @@ async function exportContactQrAsWhitePng(): Promise<void> {
   try {
     const a = document.createElement("a");
     a.href = url;
-    a.download = CONTACT_QR_DOWNLOAD_FILENAME;
+    a.download = fileName.endsWith(".png") ? fileName : `${fileName}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
+}
+
+async function exportContactQrAsWhitePng(): Promise<void> {
+  await exportQrImageAsWhitePng({
+    src: CONTACT_QR_IMAGE_SRC,
+    fileName: CONTACT_QR_DOWNLOAD_FILENAME,
+    footerTitle: "Hỗ trợ kỹ thuật — Công Cụ Nghề",
+    footerSubtitle: "Quét mã bằng ứng dụng Zalo",
+  });
 }
 
 /**

@@ -1,5 +1,6 @@
 "use client";
 
+import { exportQrImageAsWhitePng } from "@/components/public/ContactQrModal";
 import { API_AGENCY, API_SYSTEM } from "@/config/api";
 import { env } from "@/config/env";
 import api from "@/lib/axios";
@@ -115,6 +116,33 @@ function AgencyPortalContent() {
   const [creatingTopup, setCreatingTopup] = useState(false);
   const [showQrZoom, setShowQrZoom] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [savingTopupQr, setSavingTopupQr] = useState(false);
+  const [topupQrFeedback, setTopupQrFeedback] = useState<string | null>(null);
+
+  /** Tải ảnh mã VietQR nền trắng đặc có viền quiet zone ra tệp PNG để quét trực tiếp trong app Ngân hàng. */
+  const handleDownloadTopupQr = async () => {
+    if (!topupOrder?.qr_image_base64 || savingTopupQr) return;
+    setSavingTopupQr(true);
+    setTopupQrFeedback(null);
+    try {
+      const safeOrder = topupOrder.order_code.replace(/[^A-Za-z0-9_-]/g, "_") || "VietQR";
+      await exportQrImageAsWhitePng({
+        src: topupOrder.qr_image_base64,
+        fileName: `VietQR_${safeOrder}.png`,
+        footerTitle: `Mã đơn: ${topupOrder.order_code}`,
+        footerSubtitle: `${topupOrder.amount_vnd.toLocaleString("vi-VN")} đ`,
+      });
+      setTopupQrFeedback(
+        "Đã lưu ảnh mã QR vào máy. Bạn hãy mở ứng dụng Ngân hàng và chọn quét ảnh từ thư viện.",
+      );
+    } catch (err) {
+      setTopupQrFeedback(
+        err instanceof Error ? err.message : "Không thể tải ảnh mã QR. Vui lòng thử lại.",
+      );
+    } finally {
+      setSavingTopupQr(false);
+    }
+  };
 
   const copyToClipboard = async (text: string, fieldName: string) => {
     if (!text) return;
@@ -1251,6 +1279,25 @@ function AgencyPortalContent() {
                   <p className="mt-1.5 text-[11px] text-gray-400 dark:text-gray-500 flex items-center gap-1">
                     <span>💡</span> Nhấp vào ảnh QR để phóng to toàn màn hình
                   </p>
+                  {topupOrder.qr_image_base64 && (
+                    <button
+                      type="button"
+                      disabled={savingTopupQr}
+                      onClick={handleDownloadTopupQr}
+                      className="mt-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-50 px-4 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 transition dark:border-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    >
+                      <span>⬇</span>
+                      <span>{savingTopupQr ? "Đang tạo ảnh PNG..." : "Tải mã QR về máy"}</span>
+                    </button>
+                  )}
+                  {topupQrFeedback && (
+                    <p
+                      role="status"
+                      className="mt-2 max-w-xs rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-center text-[11px] font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                    >
+                      {topupQrFeedback}
+                    </p>
+                  )}
                 </div>
 
                 {/* Khối thông tin thụ hưởng chi tiết */}
@@ -1387,13 +1434,23 @@ function AgencyPortalContent() {
               <span className="mx-2">•</span>
               Nội dung: <b className="text-brand-600 dark:text-brand-400">{topupOrder.order_code}</b>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowQrZoom(false)}
-              className="w-full rounded-lg bg-gray-100 dark:bg-gray-800 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition"
-            >
-              Đóng phóng to
-            </button>
+            <div className="flex w-full flex-col gap-2">
+              <button
+                type="button"
+                disabled={savingTopupQr}
+                onClick={handleDownloadTopupQr}
+                className="w-full rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition"
+              >
+                {savingTopupQr ? "Đang tạo ảnh PNG..." : "⬇ Tải mã QR về máy"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowQrZoom(false)}
+                className="w-full rounded-lg bg-gray-100 dark:bg-gray-800 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition"
+              >
+                Đóng phóng to
+              </button>
+            </div>
           </div>
         </div>
       )}
