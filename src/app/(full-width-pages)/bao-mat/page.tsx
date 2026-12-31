@@ -41,10 +41,10 @@ export default function PrivacyPage() {
               </li>
               <li>
                 Thông tin thiết bị kích hoạt phần mềm: mã nhận dạng thiết bị, tên
-                máy, hệ điều hành và thời điểm đồng bộ bản quyền.
+                máy, hệ điều hành và thời điểm đồng bộ gói sử dụng.
               </li>
               <li>
-                Thông tin đơn hàng và thanh toán: mã đơn hàng, gói bản quyền, số
+                Thông tin đơn hàng và thanh toán: mã đơn hàng, gói sử dụng, số
                 tiền thanh toán, thời điểm xác nhận giao dịch.
               </li>
               <li>
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
             <ul className="list-disc space-y-2 pl-5">
               <li>
                 Cấp quyền trải nghiệm theo chính sách hiển thị trong từng phần
-                mềm, kích hoạt, gia hạn và xác thực bản quyền trên đúng thiết bị
+                mềm, kích hoạt, gia hạn và xác thực gói sử dụng trên đúng thiết bị
                 của khách hàng.
               </li>
               <li>

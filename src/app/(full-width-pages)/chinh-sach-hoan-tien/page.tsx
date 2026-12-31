@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = createPublicMetadata({
   title: "Chính sách hoàn tiền",
   description:
-    "Điều kiện và quy trình hoàn tiền khi mua bản quyền phần mềm tại Công Cụ Nghề.",
+    "Điều kiện và quy trình hoàn tiền khi gia hạn gói phần mềm tại Công Cụ Nghề.",
   path: "/chinh-sach-hoan-tien",
 });
 
@@ -43,8 +43,8 @@ export default function RefundPolicyPage() {
                 tiếp nhận thông báo.
               </li>
               <li>
-                Đơn hàng đã thanh toán nhưng hệ thống không thể kích hoạt bản
-                quyền theo đúng cam kết.
+                Đơn hàng đã thanh toán nhưng hệ thống không thể kích hoạt gói
+                sử dụng theo đúng cam kết.
               </li>
             </ul>
           </section>
@@ -55,7 +55,7 @@ export default function RefundPolicyPage() {
             </h2>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                Bản quyền phần mềm đã được kích hoạt thành công, hoạt động bình
+                Gói phần mềm đã được kích hoạt thành công, hoạt động bình
                 thường đúng mô tả nhưng khách hàng thay đổi nhu cầu sử dụng.
               </li>
               <li>

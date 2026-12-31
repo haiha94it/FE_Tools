@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = createPublicMetadata({
   title: "Điều khoản sử dụng",
   description:
-    "Điều khoản sử dụng phần mềm và dịch vụ bản quyền trên nền tảng Công Cụ Nghề.",
+    "Điều khoản sử dụng phần mềm và dịch vụ gói sử dụng trên nền tảng Công Cụ Nghề.",
   path: "/dieu-khoan",
 });
 
@@ -36,11 +36,11 @@ export default function TermsPage() {
 
           <section className="space-y-2">
             <h2 className="text-xl font-bold text-slate-900">
-              2. Quyền sử dụng bản quyền phần mềm
+              2. Quyền sử dụng gói phần mềm
             </h2>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                Bản quyền được cấp cho cá nhân hoặc đơn vị đăng ký theo đúng số
+                Gói sử dụng được cấp cho cá nhân hoặc đơn vị đăng ký theo đúng số
                 điện thoại và giới hạn thiết bị của gói đã mua.
               </li>
               <li>
@@ -49,7 +49,7 @@ export default function TermsPage() {
               </li>
               <li>
                 Trường hợp phát hiện hành vi chia sẻ trái phép vượt quá phạm vi
-                thiết bị của gói bản quyền, hệ thống có quyền tạm khóa thiết bị vi
+                thiết bị của gói sử dụng, hệ thống có quyền tạm khóa thiết bị vi
                 phạm để bảo vệ tài khoản chính chủ.
               </li>
             </ul>
@@ -96,7 +96,7 @@ export default function TermsPage() {
               Chúng tôi có quyền nâng cấp phiên bản, điều chỉnh tính năng, cập
               nhật chính sách gói dịch vụ hoặc thay đổi điều khoản sử dụng để phù
               hợp với quy định pháp luật và thực tế vận hành. Các điều chỉnh mới
-              không làm ảnh hưởng đến thời hạn của các gói bản quyền đã được kích
+              không làm ảnh hưởng đến thời hạn của các gói sử dụng đã được kích
               hoạt trước thời điểm điều chỉnh.
             </p>
           </section>

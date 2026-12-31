@@ -118,7 +118,7 @@ export default function SignUpForm() {
             Đăng ký Đại lý Phân phối
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Trở thành đối tác phân phối bản quyền GGMaps và công cụ nghề
+            Trở thành đối tác phân phối gói GGmaps và công cụ nghề
           </p>
         </div>
 

@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 export const metadata: Metadata = {
   ...createPublicMetadata({
     title: "Đăng ký Đại lý",
-    description: "Đăng ký trở thành Đại lý phân phối bản quyền — Công Cụ Nghề",
+    description: "Đăng ký trở thành Đại lý phân phối gói dịch vụ — Công Cụ Nghề",
     path: "/agency-register",
   }),
   robots: ADMIN_ROBOTS,

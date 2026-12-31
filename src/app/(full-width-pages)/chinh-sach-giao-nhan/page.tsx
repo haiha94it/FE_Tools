@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = createPublicMetadata({
   title: "Chính sách giao nhận",
   description:
-    "Quy trình tải bộ cài đặt và kích hoạt bản quyền phần mềm trực tuyến.",
+    "Quy trình tải bộ cài đặt và kích hoạt gói phần mềm trực tuyến.",
   path: "/chinh-sach-giao-nhan",
 });
 
@@ -43,11 +43,11 @@ export default function DeliveryPolicyPage() {
 
           <section className="space-y-2">
             <h2 className="text-xl font-bold text-slate-900">
-              2. Hình thức kích hoạt bản quyền
+              2. Hình thức kích hoạt gói sử dụng
             </h2>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                Sau khi đơn hàng thanh toán thành công, quyền sử dụng bản quyền
+                Sau khi đơn hàng thanh toán thành công, gói sử dụng phần mềm
                 được gắn trực tiếp vào số điện thoại khách hàng đã đăng ký.
               </li>
               <li>
@@ -63,7 +63,7 @@ export default function DeliveryPolicyPage() {
               3. Thời gian hoàn tất giao nhận
             </h2>
             <p>
-              Việc tải bộ cài đặt diễn ra tức thì. Việc kích hoạt bản quyền hoàn
+              Việc tải bộ cài đặt diễn ra tức thì. Việc kích hoạt gói hoàn
               tất ngay sau khi hệ thống xác nhận giao dịch thanh toán (thông
               thường trong vòng 1 đến 15 phút trong giờ hỗ trợ và chậm nhất không
               quá 24 giờ đối với trường hợp cần đối soát thủ công).

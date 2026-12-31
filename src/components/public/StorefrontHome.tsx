@@ -40,7 +40,7 @@ const SIMPLE_STEPS = [
   },
   {
     step: "Bước 3",
-    title: "Cần hướng dẫn hoặc nâng cấp?",
+    title: "Cần hướng dẫn hoặc hỗ trợ?",
     desc: "Xem ngay hướng dẫn chi tiết trong từng ứng dụng hoặc nhắn Zalo để đội ngũ hỗ trợ giải đáp tận tình.",
   },
 ] as const;

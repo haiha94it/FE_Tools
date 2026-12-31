@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = createPublicMetadata({
   title: "Chính sách thanh toán",
   description:
-    "Quy trình thanh toán bản quyền phần mềm qua chuyển khoản ngân hàng VietQR.",
+    "Quy trình thanh toán gói phần mềm qua chuyển khoản ngân hàng VietQR.",
   path: "/chinh-sach-thanh-toan",
 });
 
@@ -20,7 +20,7 @@ export default function PaymentPolicyPage() {
       {({ siteName }) => (
         <>
           <p>
-            Toàn bộ giao dịch mua bản quyền phần mềm trên{" "}
+            Toàn bộ giao dịch gia hạn gói phần mềm trên{" "}
             <strong>{siteName}</strong> được niêm yết công khai bằng đồng Việt
             Nam (VNĐ) và thực hiện thông qua chuyển khoản ngân hàng chuẩn VietQR.
           </p>
@@ -68,7 +68,7 @@ export default function PaymentPolicyPage() {
             </h2>
             <p>
               Sau khi nhận được tiền chuyển khoản đúng mã đơn hàng, đơn hàng được
-              xác nhận và kích hoạt bản quyền vào số điện thoại đăng ký ngay sau
+              xác nhận và kích hoạt gói vào số điện thoại đăng ký ngay sau
               khi đối soát (thông thường từ 1 đến 15 phút trong giờ làm việc).
               Trường hợp chuyển khoản sai nội dung hoặc ngoài giờ làm việc, khách
               hàng vui lòng gửi ảnh biên lai qua kênh hỗ trợ để được xử lý kịp

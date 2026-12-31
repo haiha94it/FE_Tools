@@ -23,7 +23,7 @@ export default function ComplaintPolicyPage() {
             <strong>{entityName}</strong> (đơn vị vận hành{" "}
             <strong>{siteName}</strong>) tiếp nhận mọi phản ánh, yêu cầu hỗ trợ kỹ
             thuật và khiếu nại liên quan đến chất lượng phần mềm, quá trình thanh
-            toán và kích hoạt bản quyền theo quy trình minh bạch dưới đây.
+            toán và kích hoạt gói theo quy trình minh bạch dưới đây.
           </p>
 
           <section className="space-y-2">
@@ -51,7 +51,7 @@ export default function ComplaintPolicyPage() {
               </li>
               <li>
                 <strong>Bước 2 — Kiểm tra và xác minh:</strong> Bộ phận kỹ thuật
-                và kế toán đối soát lịch sử giao dịch, tình trạng bản quyền và lỗi
+                và kế toán đối soát lịch sử giao dịch, tình trạng gói và lỗi
                 phát sinh trên thiết bị.
               </li>
               <li>

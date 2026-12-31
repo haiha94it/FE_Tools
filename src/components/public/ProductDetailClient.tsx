@@ -40,7 +40,7 @@ export default function ProductDetailClient({
     : [
         "Bấm nút Tải về sử dụng để tải trực tiếp bộ cài về máy tính Windows.",
         "Giải nén thư mục vừa tải (nếu là tệp nén) rồi mở tệp chạy chương trình.",
-        `Mở ${displayName}, nhập số điện thoại để bắt đầu sử dụng. Cần hỗ trợ cài đặt hoặc nâng cấp, nhắn ngay qua Zalo.`,
+        `Mở ${displayName}, nhập số điện thoại để bắt đầu sử dụng. Cần hỗ trợ cài đặt hoặc sử dụng, nhắn ngay qua Zalo.`,
       ];
 
   return (
