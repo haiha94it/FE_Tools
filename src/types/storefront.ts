@@ -87,6 +87,23 @@ export interface AdminProduct {
   updated_at?: string;
 }
 
+export interface AdminDeviceProfile {
+  manufacturer?: string;
+  model?: string;
+  rom_build?: string;
+  android_release?: string;
+  sdk_int?: number;
+  abis?: string[];
+  screen_width_px?: number;
+  screen_height_px?: number;
+  density_dpi?: number;
+  font_scale?: number;
+  webview_package?: string;
+  webview_version?: string;
+  ram_total_mb?: number;
+  free_disk_mb?: number;
+}
+
 export interface AdminDeviceItem {
   id: number;
   machine_fingerprint: string;
@@ -94,6 +111,7 @@ export interface AdminDeviceItem {
   hostname?: string;
   device_model?: string;
   app_version?: string;
+  device_profile?: AdminDeviceProfile | null;
   platform?: ProductPlatform;
   product_id?: number | null;
   product_code?: string;

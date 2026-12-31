@@ -11,6 +11,7 @@ import {
 import type {
   AdminCustomerProfile,
   AdminDevice,
+  AdminDeviceProfile,
   AdminLicenseStatusFilter,
   AdminPricingPlan,
   AdminProduct,
@@ -204,6 +205,85 @@ function platformBadgeClass(platform: string): string {
   return "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300";
 }
 
+/** Kiểm tra thiết bị có hồ sơ thông số kỹ thuật hợp pháp (AVD profile) hay không. */
+function hasDeviceProfile(dp?: AdminDeviceProfile | null): dp is AdminDeviceProfile {
+  return Boolean(dp && typeof dp === "object" && Object.keys(dp).length > 0);
+}
+
+/** Định dạng dung lượng MB sang GB/MB dễ đọc. */
+function formatMemoryMb(mb?: number): string {
+  if (typeof mb !== "number" || Number.isNaN(mb) || mb < 0) return "";
+  if (mb >= 1024) {
+    return `${(mb / 1024).toFixed(1)} GB`;
+  }
+  return `${mb} MB`;
+}
+
+/** Tạo chuỗi cấu hình AVD đầy đủ để sao chép nhanh giao IDE tái hiện lỗi. */
+function formatAvdCopyText(d: AdminDevice): string {
+  const dp = d.device_profile;
+  const lines: string[] = [
+    `Thiết bị: ${getDeviceModelLabel(d)}${d.app_version ? ` (App ${formatAppVersion(d.app_version)})` : ""}`,
+  ];
+  if (!hasDeviceProfile(dp)) {
+    lines.push(`HĐH: ${d.os_name || "Chưa rõ"}`);
+    return lines.join("\n");
+  }
+  if (dp.manufacturer || dp.model) {
+    lines.push(`Hãng / Model: ${[dp.manufacturer, dp.model].filter(Boolean).join(" ")}`);
+  }
+  if (dp.rom_build) {
+    lines.push(`Bản ROM / Build: ${dp.rom_build}`);
+  }
+  if (dp.android_release || dp.sdk_int) {
+    lines.push(
+      `Android: ${dp.android_release || "?"}${dp.sdk_int ? ` (SDK ${dp.sdk_int})` : ""}`,
+    );
+  }
+  if (dp.abis && dp.abis.length > 0) {
+    lines.push(`ABI: ${dp.abis.join(", ")}`);
+  }
+  if (dp.screen_width_px && dp.screen_height_px) {
+    const dpiPart = dp.density_dpi ? ` · ${dp.density_dpi} dpi` : "";
+    const fontPart =
+      typeof dp.font_scale === "number" ? ` · fontScale ${dp.font_scale}` : "";
+    lines.push(
+      `Màn hình AVD: ${dp.screen_width_px}x${dp.screen_height_px}px${dpiPart}${fontPart}`,
+    );
+  }
+  if (dp.webview_package || dp.webview_version) {
+    lines.push(
+      `WebView: ${[dp.webview_package, dp.webview_version].filter(Boolean).join(" v")}`,
+    );
+  }
+  if (typeof dp.ram_total_mb === "number" && dp.ram_total_mb > 0) {
+    lines.push(`Tổng RAM: ${formatMemoryMb(dp.ram_total_mb)} (${dp.ram_total_mb} MB)`);
+  }
+  if (typeof dp.free_disk_mb === "number" && dp.free_disk_mb >= 0) {
+    lines.push(`Bộ nhớ trống: ${formatMemoryMb(dp.free_disk_mb)} (${dp.free_disk_mb} MB)`);
+  }
+  return lines.join("\n");
+}
+
+/** Tóm tắt ngắn thông số kỹ thuật thiết bị (phục vụ xuất Excel). */
+function formatDeviceProfileOneLine(dp?: AdminDeviceProfile | null): string {
+  if (!hasDeviceProfile(dp)) return "";
+  const parts: string[] = [];
+  if (dp.rom_build) parts.push(`ROM:${dp.rom_build}`);
+  if (dp.screen_width_px && dp.screen_height_px) {
+    parts.push(
+      `${dp.screen_width_px}x${dp.screen_height_px}@${dp.density_dpi || "?"}dpi(fs=${dp.font_scale ?? 1})`,
+    );
+  }
+  if (dp.abis?.length) parts.push(`ABI:${dp.abis.join("/")}`);
+  if (dp.webview_version) parts.push(`WV:${dp.webview_version}`);
+  if (dp.ram_total_mb) parts.push(`RAM:${formatMemoryMb(dp.ram_total_mb)}`);
+  if (typeof dp.free_disk_mb === "number" && dp.free_disk_mb >= 0) {
+    parts.push(`Trống:${formatMemoryMb(dp.free_disk_mb)}`);
+  }
+  return parts.join(" | ");
+}
+
 /** Tab quản lý hồ sơ khách hàng độc lập theo từng ứng dụng (1 dòng = 1 CustomerProductProfile). */
 export default function CustomersTab({
   products,
@@ -319,13 +399,19 @@ export default function CustomersTab({
     const q = search.trim().toLowerCase();
     if (!q) return profiles;
     return profiles.filter((p) => {
-      const deviceMatch = (p.devices || []).some(
-        (d) =>
+      const deviceMatch = (p.devices || []).some((d) => {
+        const dp = d.device_profile;
+        return (
           (d.device_model || "").toLowerCase().includes(q) ||
           (d.hostname || "").toLowerCase().includes(q) ||
           (d.os_name || "").toLowerCase().includes(q) ||
-          (d.app_version || "").toLowerCase().includes(q),
-      );
+          (d.app_version || "").toLowerCase().includes(q) ||
+          (dp?.rom_build || "").toLowerCase().includes(q) ||
+          (dp?.webview_version || "").toLowerCase().includes(q) ||
+          (dp?.webview_package || "").toLowerCase().includes(q) ||
+          (dp?.abis || []).some((abi) => abi.toLowerCase().includes(q))
+        );
+      });
       return (
         p.phone_number.toLowerCase().includes(q) ||
         (p.full_name || "").toLowerCase().includes(q) ||
@@ -512,6 +598,10 @@ export default function CustomersTab({
           devices.map((d) => formatAppVersion(d.app_version)).filter(Boolean),
         ),
       ).join("; ");
+      const profileList = devices
+        .map((d) => formatDeviceProfileOneLine(d.device_profile))
+        .filter(Boolean)
+        .join("; ");
 
       return {
         STT: idx + 1,
@@ -522,6 +612,7 @@ export default function CustomersTab({
         "Thiết bị / Đời máy": deviceModels || "Chưa có",
         "Hệ điều hành": osList || "—",
         "Phiên bản App": versionList || "—",
+        "Cấu hình kỹ thuật (AVD)": profileList || "—",
         "Số thiết bị": devices.length,
         "Gói bản quyền": formatLicenseTypeLabel(
           p.current_license?.license_type,
@@ -684,31 +775,59 @@ export default function CustomersTab({
                         <div className="space-y-1.5">
                           {devices.map((d) => {
                             const platform = getDevicePlatform(d);
+                            const dp = d.device_profile;
+                            const lowDisk =
+                              typeof dp?.free_disk_mb === "number" &&
+                              dp.free_disk_mb < 1500;
                             return (
-                              <div
-                                key={d.id}
-                                className="flex flex-wrap items-center gap-1.5 text-xs"
-                              >
-                                <span
-                                  className={`font-medium ${
-                                    d.is_blacklisted
-                                      ? "line-through text-red-500"
-                                      : "text-gray-800 dark:text-gray-200"
-                                  }`}
-                                >
-                                  {getDeviceModelLabel(d)}
-                                </span>
-                                {platform && (
+                              <div key={d.id} className="space-y-0.5 text-xs">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${platformBadgeClass(platform)}`}
+                                    className={`font-medium ${
+                                      d.is_blacklisted
+                                        ? "line-through text-red-500"
+                                        : "text-gray-800 dark:text-gray-200"
+                                    }`}
                                   >
-                                    {platform}
+                                    {getDeviceModelLabel(d)}
                                   </span>
-                                )}
-                                {d.is_blacklisted && (
-                                  <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600 dark:bg-red-950/40 dark:text-red-300">
-                                    Đã khóa
-                                  </span>
+                                  {platform && (
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${platformBadgeClass(platform)}`}
+                                    >
+                                      {platform}
+                                    </span>
+                                  )}
+                                  {d.is_blacklisted && (
+                                    <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600 dark:bg-red-950/40 dark:text-red-300">
+                                      Đã khóa
+                                    </span>
+                                  )}
+                                </div>
+                                {hasDeviceProfile(dp) && (
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+                                    {dp.screen_width_px && dp.screen_height_px ? (
+                                      <span>
+                                        {dp.screen_width_px}×{dp.screen_height_px}
+                                        {dp.density_dpi ? `·${dp.density_dpi}dpi` : ""}
+                                      </span>
+                                    ) : null}
+                                    {dp.ram_total_mb ? (
+                                      <span>RAM {formatMemoryMb(dp.ram_total_mb)}</span>
+                                    ) : null}
+                                    {typeof dp.free_disk_mb === "number" &&
+                                    dp.free_disk_mb >= 0 ? (
+                                      <span
+                                        className={
+                                          lowDisk
+                                            ? "rounded bg-red-50 px-1 font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-300"
+                                            : ""
+                                        }
+                                      >
+                                        Trống {formatMemoryMb(dp.free_disk_mb)}
+                                      </span>
+                                    ) : null}
+                                  </div>
                                 )}
                               </div>
                             );
@@ -725,19 +844,29 @@ export default function CustomersTab({
                         <div className="space-y-1.5 text-xs">
                           {devices.map((d) => {
                             const ver = formatAppVersion(d.app_version);
+                            const dp = d.device_profile;
                             return (
-                              <div
-                                key={`os-${d.id}`}
-                                className="flex flex-wrap items-center gap-1.5"
-                              >
-                                <span className="text-gray-700 dark:text-gray-300">
-                                  {d.os_name || "Chưa rõ HĐH"}
-                                </span>
-                                {ver && (
-                                  <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                                    {ver}
+                              <div key={`os-${d.id}`} className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-gray-700 dark:text-gray-300">
+                                    {d.os_name || "Chưa rõ HĐH"}
                                   </span>
-                                )}
+                                  {ver && (
+                                    <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                      {ver}
+                                    </span>
+                                  )}
+                                </div>
+                                {hasDeviceProfile(dp) &&
+                                  (dp.webview_version || dp.rom_build) && (
+                                    <div className="text-[11px] text-gray-400 truncate max-w-[240px]">
+                                      {dp.webview_version
+                                        ? `WebView ${dp.webview_version}`
+                                        : ""}
+                                      {dp.webview_version && dp.rom_build ? " · " : ""}
+                                      {dp.rom_build ? dp.rom_build : ""}
+                                    </div>
+                                  )}
                               </div>
                             );
                           })}
@@ -917,6 +1046,39 @@ export default function CustomersTab({
                             <div className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
                               HĐH: {d.os_name || "Chưa rõ"}
                             </div>
+                            {hasDeviceProfile(d.device_profile) && (
+                              <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+                                {d.device_profile.screen_width_px &&
+                                  d.device_profile.screen_height_px && (
+                                    <span>
+                                      Màn {d.device_profile.screen_width_px}×
+                                      {d.device_profile.screen_height_px} (
+                                      {d.device_profile.density_dpi || "?"}dpi)
+                                    </span>
+                                  )}
+                                {d.device_profile.ram_total_mb ? (
+                                  <span>
+                                    RAM {formatMemoryMb(d.device_profile.ram_total_mb)}
+                                  </span>
+                                ) : null}
+                                {typeof d.device_profile.free_disk_mb === "number" &&
+                                  d.device_profile.free_disk_mb >= 0 && (
+                                    <span
+                                      className={
+                                        d.device_profile.free_disk_mb < 1500
+                                          ? "font-semibold text-red-600 dark:text-red-300"
+                                          : ""
+                                      }
+                                    >
+                                      Trống{" "}
+                                      {formatMemoryMb(d.device_profile.free_disk_mb)}
+                                    </span>
+                                  )}
+                                {d.device_profile.webview_version && (
+                                  <span>WV {d.device_profile.webview_version}</span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -1112,53 +1274,188 @@ export default function CustomersTab({
                       {editing.devices.map((d) => {
                         const platform = getDevicePlatform(d);
                         const ver = formatAppVersion(d.app_version);
+                        const dp = d.device_profile;
+                        const hasProfile = hasDeviceProfile(dp);
+                        const lowDisk =
+                          typeof dp?.free_disk_mb === "number" &&
+                          dp.free_disk_mb < 1500;
                         return (
                           <div
                             key={d.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                            className="space-y-2.5 px-3.5 py-3 text-xs"
                           >
-                            <div className="space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900 dark:text-white">
-                                <span>{getDeviceModelLabel(d)}</span>
-                                {platform && (
-                                  <span
-                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${platformBadgeClass(platform)}`}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900 dark:text-white">
+                                  <span>{getDeviceModelLabel(d)}</span>
+                                  {platform && (
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${platformBadgeClass(platform)}`}
+                                    >
+                                      {platform}
+                                    </span>
+                                  )}
+                                  {ver && (
+                                    <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                      {ver}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                                  HĐH: {d.os_name || "Chưa rõ"}
+                                  {d.hostname &&
+                                  d.device_model &&
+                                  d.hostname !== d.device_model
+                                    ? ` · Tên máy: ${d.hostname}`
+                                    : ""}
+                                </div>
+                                <div className="font-mono text-[11px] text-gray-400">
+                                  {d.machine_fingerprint.slice(0, 14)}...
+                                </div>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {hasProfile && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const text = formatAvdCopyText(d);
+                                      void navigator.clipboard
+                                        ?.writeText(text)
+                                        .then(() =>
+                                          onNotify(
+                                            "Đã sao chép cấu hình thiết bị (AVD) vào clipboard.",
+                                          ),
+                                        )
+                                        .catch(() =>
+                                          onNotify(
+                                            "Không thể truy cập clipboard trình duyệt.",
+                                          ),
+                                        );
+                                    }}
+                                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
                                   >
-                                    {platform}
-                                  </span>
+                                    Chép cấu hình AVD
+                                  </button>
                                 )}
-                                {ver && (
-                                  <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                                    {ver}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                                HĐH: {d.os_name || "Chưa rõ"}
-                                {d.hostname &&
-                                d.device_model &&
-                                d.hostname !== d.device_model
-                                  ? ` · Tên máy: ${d.hostname}`
-                                  : ""}
-                              </div>
-                              <div className="font-mono text-[11px] text-gray-400">
-                                {d.machine_fingerprint.slice(0, 14)}...
+                                <button
+                                  type="button"
+                                  disabled={togglingDeviceId === d.id}
+                                  onClick={() =>
+                                    handleToggleDevice(d.id, d.is_blacklisted)
+                                  }
+                                  className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                                    d.is_blacklisted
+                                      ? "bg-success-600 text-white"
+                                      : "border border-red-200 bg-red-50 text-red-600"
+                                  }`}
+                                >
+                                  {d.is_blacklisted ? "Mở khóa" : "Khóa máy"}
+                                </button>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              disabled={togglingDeviceId === d.id}
-                              onClick={() =>
-                                handleToggleDevice(d.id, d.is_blacklisted)
-                              }
-                              className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                                d.is_blacklisted
-                                  ? "bg-success-600 text-white"
-                                  : "border border-red-200 bg-red-50 text-red-600"
-                              }`}
-                            >
-                              {d.is_blacklisted ? "Mở khóa" : "Khóa máy"}
-                            </button>
+
+                            {hasProfile ? (
+                              <div className="rounded-lg border border-gray-100 bg-gray-50/80 p-2.5 dark:border-gray-800 dark:bg-gray-950/50">
+                                <div className="mb-1.5 text-[11px] font-bold text-gray-700 dark:text-gray-300">
+                                  Hồ sơ kỹ thuật thiết bị (Tái hiện máy ảo AVD)
+                                </div>
+                                <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-2">
+                                  <div>
+                                    <dt className="text-gray-400">Hãng / Model</dt>
+                                    <dd className="font-medium text-gray-800 dark:text-gray-200">
+                                      {[dp.manufacturer, dp.model]
+                                        .filter(Boolean)
+                                        .join(" ") || "—"}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-gray-400">Bản ROM / Build</dt>
+                                    <dd className="font-mono text-gray-800 dark:text-gray-200 break-all">
+                                      {dp.rom_build || "—"}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-gray-400">Android / SDK</dt>
+                                    <dd className="font-medium text-gray-800 dark:text-gray-200">
+                                      {dp.android_release
+                                        ? `Android ${dp.android_release}`
+                                        : "—"}
+                                      {dp.sdk_int ? ` (API ${dp.sdk_int})` : ""}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-gray-400">ABI hỗ trợ</dt>
+                                    <dd className="font-mono text-gray-800 dark:text-gray-200">
+                                      {dp.abis && dp.abis.length > 0
+                                        ? dp.abis.join(", ")
+                                        : "—"}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-gray-400">
+                                      Màn hình (WxH · DPI · Font)
+                                    </dt>
+                                    <dd className="font-mono text-gray-800 dark:text-gray-200">
+                                      {dp.screen_width_px && dp.screen_height_px
+                                        ? `${dp.screen_width_px} × ${dp.screen_height_px} px`
+                                        : "—"}
+                                      {dp.density_dpi
+                                        ? ` · ${dp.density_dpi} dpi`
+                                        : ""}
+                                      {typeof dp.font_scale === "number"
+                                        ? ` · fontScale ${dp.font_scale}`
+                                        : ""}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-gray-400">
+                                      Android System WebView
+                                    </dt>
+                                    <dd className="font-mono text-gray-800 dark:text-gray-200 break-all">
+                                      {dp.webview_package || dp.webview_version
+                                        ? [dp.webview_package, dp.webview_version]
+                                            .filter(Boolean)
+                                            .join(" · v")
+                                        : "—"}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-gray-400">Tổng RAM</dt>
+                                    <dd className="font-medium text-gray-800 dark:text-gray-200">
+                                      {dp.ram_total_mb
+                                        ? `${formatMemoryMb(dp.ram_total_mb)} (${dp.ram_total_mb} MB)`
+                                        : "—"}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-gray-400">
+                                      Bộ nhớ trong còn trống
+                                    </dt>
+                                    <dd
+                                      className={`font-medium ${
+                                        lowDisk
+                                          ? "text-red-600 dark:text-red-300"
+                                          : "text-gray-800 dark:text-gray-200"
+                                      }`}
+                                    >
+                                      {typeof dp.free_disk_mb === "number" &&
+                                      dp.free_disk_mb >= 0
+                                        ? `${formatMemoryMb(dp.free_disk_mb)} (${dp.free_disk_mb} MB)`
+                                        : "—"}
+                                      {lowDisk && (
+                                        <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                                          Thiếu chỗ tải bản đồ (&lt;1.5 GB)
+                                        </span>
+                                      )}
+                                    </dd>
+                                  </div>
+                                </dl>
+                              </div>
+                            ) : (
+                              <div className="text-[11px] italic text-gray-400">
+                                Thiết bị chạy phiên bản cũ (hoặc Windows) — chưa gửi hồ sơ kỹ thuật AVD chi tiết.
+                              </div>
+                            )}
                           </div>
                         );
                       })}
